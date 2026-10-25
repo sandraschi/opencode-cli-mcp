@@ -80,7 +80,7 @@ FLEET_LABELS: dict[int, str] = {
     10888: "myai",
     10892: "dreame-mcp / yahboom-mcp",
     10894: "dreame-mcp",
-    10896: "mywienerlinien",
+    10896: "publictransport-mcp",
     10898: "magentart-mcp",
     10900: "audiotool-nexus-mcp",
     10901: "observability-mcp",
