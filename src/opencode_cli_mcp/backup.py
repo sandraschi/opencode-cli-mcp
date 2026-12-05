@@ -238,7 +238,12 @@ async def _serve_running() -> bool:
     from opencode_cli_mcp.client import get_client
 
     try:
-        return await get_client()._ping()
+        client = get_client()
+        if await client._ping():
+            return True
+        # A serve we cannot authenticate (401) is still a live writer of
+        # opencode.db, so it must block a restore just the same.
+        return client.last_error.startswith("401")
     except Exception as e:
         logger.debug("[backup] serve probe failed: %s", e)
         return False

@@ -1,5 +1,41 @@
 # Changelog
 
+## Unreleased - 2026-12-05 (opencode 2.x serve API)
+
+### Fixed
+- "can't find opencode server" on opencode 2.x: the client spoke the v1 serve
+  API, but v2 moved it under `/api/*`, wraps responses in `{"data": ...}`,
+  always requires Basic auth, and answers every old path with the web UI
+  (200 text/html), so health checks passed on HTML and real calls failed.
+  `client.py` now speaks v2 (`/api/info`, `/api/session` with cursor paging,
+  `/api/session/{id}/prompt`, `/api/location`, `/api/mcp`, `/api/config`) and
+  normalizes responses to the shapes tools, routes and the webapp already
+  use (messages gain `role`/`info`/`parts`; config documents merge into one
+  dict with `mcp.servers` flattened and `disabled` mapped to `enabled`; MCP
+  status keyed by server name).
+- Serve auth: v2 serve picks a random password per run unless
+  `OPENCODE_SERVER_PASSWORD` is set. The client now pins one (env
+  `OPENCODE_SERVER_PASSWORD`, then `OPENCODE_CLI_MCP_SERVE_PASSWORD`, else a
+  generated one persisted in `%LOCALAPPDATA%/opencode-cli-mcp/serve_password`,
+  shared by the stdio server and the backend) and passes it to the serve it
+  spawns. Spawned serve output goes to `serve.log` in the same folder instead
+  of being discarded.
+- Tools report why serve is unavailable (unreachable, 401 from a foreign
+  serve, non-v2 API on the port, spawn exit) instead of "not running"; the
+  client no longer tries to spawn over a serve it cannot authenticate.
+- DB restore guard: a serve answering 401 now counts as running and blocks a
+  restore (it is still a live writer of opencode.db).
+- `opencode_runs start`: v2 `opencode run` dropped `--dir` and `--variant`.
+  The project is now the process cwd, and the variant is sent as
+  `--model provider/model#variant` (variant without model is rejected).
+- `launch_ui` modes `serve`/`web` go through the shared client (v2 has no
+  `web` subcommand; serve hosts the web UI) so the serve gets the known
+  password.
+
+### Changed
+- `send_message` is asynchronous on v2: it returns the queued inbox entry,
+  not the assistant reply; poll messages for the answer.
+
 ## 0.2.11 - 2026-10-21
 
 ### Added

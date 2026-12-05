@@ -40,7 +40,7 @@ the opencode SQLite DB, `.mcpb` installs, and graceful shutdown. Ships a unified
 | File | Purpose |
 |------|---------|
 | `src/opencode_cli_mcp/server.py` | FastMCP app + `http_app` (CORS-wrapped ASGI) |
-| `src/opencode_cli_mcp/client.py` | httpx client → opencode serve; `OPENCODE_BINARY` resolution |
+| `src/opencode_cli_mcp/client.py` | httpx client → opencode 2.x serve (`/api/*`, Basic auth, pinned serve password); `OPENCODE_BINARY` resolution |
 | `src/opencode_cli_mcp/depot.py` | Session depot (direct SQLite on opencode.db) |
 | `src/opencode_cli_mcp/registry.py` | Shared tool definitions |
 | `api/main.py` | Unified ASGI app (REST + MCP `/mcp`) |

@@ -26,10 +26,11 @@ def test_build_full_options():
         files=["a.log", "b.png"],
     )
     assert cmd[:5] == [OPENCODE_BINARY, "run", "fix it", "--format", "json"]
-    assert cmd[cmd.index("--dir") + 1] == r"D:\Dev\repos\x"
-    assert cmd[cmd.index("--model") + 1] == "deepseek/deepseek-flash"
+    # opencode 2.x: no --dir (cwd instead), variant rides on the model ref
+    assert "--dir" not in cmd and r"D:\Dev\repos\x" not in cmd
+    assert "--variant" not in cmd
+    assert cmd[cmd.index("--model") + 1] == "deepseek/deepseek-flash#high"
     assert cmd[cmd.index("--agent") + 1] == "build"
-    assert cmd[cmd.index("--variant") + 1] == "high"
     assert "--thinking" in cmd and "--auto" in cmd
     assert cmd[cmd.index("--session") + 1] == "ses_1"
     assert "--continue" not in cmd  # session wins

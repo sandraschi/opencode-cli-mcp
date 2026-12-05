@@ -8,7 +8,8 @@ from opencode_cli_mcp.client import OpencodeClient, get_client
 
 async def _ensure(client: OpencodeClient) -> dict | None:
     if not await client.ensure_server():
-        return {"success": False, "message": "opencode serve is not running - start it first", "data": {}}
+        reason = client.last_error or "opencode serve is not running"
+        return {"success": False, "message": f"opencode serve unavailable: {reason}", "data": {}}
     return None
 
 

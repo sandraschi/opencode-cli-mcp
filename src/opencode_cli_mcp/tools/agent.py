@@ -31,19 +31,21 @@ def _build_run_cmd(
     """Translate tool options into an `opencode run` command line.
 
     Pure function so the flag mapping is testable without spawning anything.
-    Flag choices follow `opencode run --help` (0.2.x):
-    ``--model``, ``--agent``, ``--variant``, ``--thinking``, ``--auto``,
-    ``--session``/``--continue``, ``--fork``, ``--file``, ``--dir``.
+    Flag choices follow `opencode run --help` (opencode 2.x): ``--model``
+    (``provider/model#variant``), ``--agent``, ``--thinking``, ``--auto``,
+    ``--session``/``--continue``, ``--fork``, ``--file``. v2 dropped
+    ``--dir`` and ``--variant``: the working directory is the process cwd
+    (see run_cwd) and the variant rides on the model ref. ``project`` is
+    accepted for signature stability but does not appear in the command.
     """
+    del project  # v2: passed as cwd, not a flag
     cmd = [OPENCODE_BINARY, "run", prompt, "--format", fmt]
-    if project:
-        cmd.extend(["--dir", project])
     if model:
+        if variant and "#" not in model:
+            model = f"{model}#{variant}"
         cmd.extend(["--model", model])
     if agent:
         cmd.extend(["--agent", agent])
-    if variant:
-        cmd.extend(["--variant", variant])
     if thinking:
         cmd.append("--thinking")
     if auto:
@@ -140,9 +142,17 @@ async def opencode_run_agent(
             "data": {"missing": missing},
         }
 
-    # opencode >=1.18 CLI: --format accepts only 'default'|'json' (the old
-    # 'text' choice errors out), and the working directory flag is --dir
-    # (--project is not a run flag). Map the tool surface to the CLI.
+    # opencode CLI: --format accepts only 'default'|'json' (the old 'text'
+    # choice errors out). v2 has no --dir: the run inherits the process cwd.
+    # A variant without a model has no v2 flag to ride on.
+    if variant and not model:
+        return {
+            "success": False,
+            "message": "variant requires model in opencode 2.x (sent as --model provider/model#variant)",
+            "data": {},
+        }
+    if project and not os.path.isdir(project):
+        return {"success": False, "message": f"project directory not found: {project}", "data": {}}
     fmt = "json" if format == "json" else "default"
     options = {
         "model": model,
@@ -173,7 +183,7 @@ async def opencode_run_agent(
     job_id = await create_job(prompt, project, timeout=timeout)
 
     if not wait:
-        spawn_agent_background(job_id, cmd, timeout=timeout)
+        spawn_agent_background(job_id, cmd, timeout=timeout, cwd=project)
         return {
             "success": True,
             "message": "Agent started in background",
@@ -186,7 +196,7 @@ async def opencode_run_agent(
             },
         }
 
-    await run_agent_background(job_id, cmd, timeout=timeout)
+    await run_agent_background(job_id, cmd, timeout=timeout, cwd=project)
     job = await get_job(job_id)
     if not job:
         return {"success": False, "message": "Job not found", "data": {}}
@@ -227,14 +237,20 @@ async def opencode_launch_ui(
 
     binary = OPENCODE_BINARY
 
-    if mode == "serve":
-        # Dedicated backend-owned port (NOT 4096 - the desktop app's
-        # password-locked serve lives there). Matches OPENCODE_SERVE_URL.
-        cmd = [binary, "serve", "--port", "4097"]
-    elif mode == "web":
-        cmd = [binary, "web"]
-        if project:
-            cmd.append(project)
+    if mode in ("serve", "web"):
+        # opencode 2.x has no `web` subcommand: serve hosts the web UI too.
+        # Go through the shared client so the serve gets the password this
+        # package authenticates with (a bare `serve` picks a random one).
+        from opencode_cli_mcp.client import get_client
+
+        client = get_client()
+        if not await client.ensure_server():
+            return {"success": False, "message": f"opencode serve failed: {client.last_error}", "data": {}}
+        return {
+            "success": True,
+            "message": f"opencode serve running at {client.base_url} (web UI at the same URL)",
+            "data": {"mode": mode, "project": project, "binary": binary, "url": client.base_url},
+        }
     else:
         cmd = [binary]
         if project:

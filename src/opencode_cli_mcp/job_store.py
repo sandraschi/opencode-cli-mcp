@@ -289,9 +289,9 @@ async def create_job(prompt: str, project: str | None, timeout: int = 300) -> st
     return job_id
 
 
-def spawn_agent_background(job_id: str, cmd: list[str], timeout: int = 300) -> asyncio.Task:
+def spawn_agent_background(job_id: str, cmd: list[str], timeout: int = 300, cwd: str | None = None) -> asyncio.Task:
     """Launch run_agent_background as a task and keep a strong reference."""
-    task = asyncio.create_task(run_agent_background(job_id, cmd, timeout=timeout))
+    task = asyncio.create_task(run_agent_background(job_id, cmd, timeout=timeout, cwd=cwd))
     _background_tasks.add(task)
     task.add_done_callback(_background_tasks.discard)
     return task
@@ -384,6 +384,7 @@ async def run_agent_background(
     job_id: str,
     cmd: list[str],
     timeout: int = 300,
+    cwd: str | None = None,
 ):
     if not await _try_mark_running(job_id):
         return  # cancelled while queued - never spawn the process
@@ -394,6 +395,7 @@ async def run_agent_background(
             *cmd,
             stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.PIPE,
+            cwd=cwd or None,
         )
         await set_process(job_id, proc)
 
