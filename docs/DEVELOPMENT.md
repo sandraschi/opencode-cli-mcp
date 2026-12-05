@@ -36,11 +36,21 @@ Web: `npm run biome:ci`, `npx tsc --noEmit` in `web_sota/`. Full pass: `just cer
 - The backend autostarts its own `opencode serve` on :4097 on first serve-dependent
   call. If status shows Offline, check the `opencode` CLI resolves:
   `fleet-start.config.ps1` pins `OPENCODE_BINARY` to the scoop shim
-  (`shutil.which` fallback) since service shells lack shims on PATH. A stale
-  password-locked serve squatting :4097 (401s after a desktop password rotation)
-  blocks respawn - kill the holder. Serve health is normalized to
-  `status: "ok"` in `client.get_server_status` (serve returns `healthy`, no
-  status key).
+  (`shutil.which` fallback) since service shells lack shims on PATH, and that it
+  is opencode 2.x (`opencode --version`). A serve the MCP did not start
+  squatting :4097 (401s) blocks respawn - kill the holder. The tool message
+  names the cause (`client.last_error`); spawned serve output is in
+  `%LOCALAPPDATA%\opencode-cli-mcp\serve.log`.
+- `client.py` speaks the opencode 2.x API (`/api/*`, `{"data": ...}`
+  envelopes, cursor paging, mandatory Basic auth) and normalizes responses to
+  the shapes tools, routes and the webapp were written against: health from
+  `/api/info` as `{healthy, version, ...}` (`get_server_status` adds
+  `status: "ok"`), messages gain `role` / `info` / `parts`, config documents
+  merge into one dict with `mcp.servers` flattened to `mcp.<name>`, MCP status
+  keyed by name. Change the normalizers there, not the consumers. The live
+  OpenAPI spec is `GET /openapi.json` on the serve (authenticated).
+- `send_message` is async in 2.x (`POST /api/session/{id}/prompt` returns the
+  queued inbox entry); poll messages for the reply.
 - Autobackup runs deferred (5-min grace) in a worker thread — never inline in the
   event loop (a 9GB synchronous copy once froze all request handling). Same rule
   for every depot/DB-touching route: `asyncio.to_thread` (2026-10-05: inline

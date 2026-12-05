@@ -28,7 +28,7 @@ runner (or uv directly):
 git clone https://github.com/sandraschi/opencode-cli-mcp
 cd opencode-cli-mcp
 just bootstrap      # uv sync + pre-commit hooks
-just start          # opencode serve (:4097) + FastAPI backend (:10951) + Vite frontend (:10950)
+just start          # FastAPI backend (:10951) + Vite frontend (:10950); the backend starts opencode serve (:4097) on demand
 ```
 
 `just bootstrap` installs Python dev dependencies (pytest, ruff,
@@ -48,12 +48,13 @@ first launch.
 
 ### 1.4 What starts on `just start`
 
-The start script clears stale port holders, then launches three
-processes: `opencode serve` on port 4097 (the dedicated backend-owned serve), the
-unified backend on port 10951 (REST `/api/*` plus the FastMCP
-Streamable HTTP endpoint at `/mcp`), and the Vite frontend on port
+The start script clears stale port holders, then launches two
+processes: the unified backend on port 10951 (REST `/api/*` plus the
+FastMCP Streamable HTTP endpoint at `/mcp`) and the Vite frontend on port
 10950. A readiness poll waits for the backend health endpoint before
-opening the browser.
+opening the browser. The backend starts its own `opencode serve` (opencode
+2.x) on port 4097 at the first call that needs it, with a password it pins
+so it can authenticate.
 
 ## 2. Connecting to an MCP client
 
@@ -72,9 +73,11 @@ Add a server entry to `claude_desktop_config.json`:
 }
 ```
 
-opencode serve must already be running on port 4097
-(`opencode serve --port 4097` in a terminal), or the startup probe will report it
-unreachable and the first tool call will attempt an autostart.
+You do not need to start opencode serve yourself: if nothing listens on port
+4097, the startup probe reports it unreachable and the first tool call starts
+one (opencode 2.x CLI required). Do not run `opencode serve --port 4097` by
+hand: 2.x picks a random password for such a serve and the MCP cannot log in
+to it (it reports a 401).
 
 ### 2.2 Cursor / Windsurf
 
@@ -115,8 +118,10 @@ opencode_system(action="status")
 ```
 
 You should see `data.startup_probe.opencode_serve: true` (or a clear
-"not reachable, will autostart" message). If the probe failed, start
-`opencode serve` manually and retry.
+"not reachable, will autostart" message). If a tool then reports
+`opencode serve unavailable: ...`, the message names the cause (no 2.x CLI,
+port held by a foreign serve, serve exited; see `serve.log`). Fix that and
+retry; see docs/TROUBLESHOOTING.md.
 
 ### 3.2 Launch a short task (blocking)
 
@@ -220,7 +225,8 @@ This is the flagship workflow. While a run is executing:
    `opencode_sessions(action="messages", session_id="sess_01")`
 2. Send a correction:
    `opencode_sessions(action="send", session_id="sess_01", message="Do not touch the tests directory, only refactor src/")`
-3. The agent acknowledges and adjusts its plan, then continues.
+3. `send` only queues the prompt; read the messages again to see the agent
+   acknowledge it and adjust its plan.
 
 You can iterate this loop as often as needed. This turns a blind
 delegation into supervised pair-programming with a cheaper model.
@@ -347,7 +353,9 @@ Prefer the web interface for interactive work:
 opencode_system(action="launch_ui", mode="web")
 ```
 
-`mode` accepts `tui`, `web`, and `serve`.
+`mode` accepts `tui`, `web`, and `serve`. In opencode 2.x `web` and `serve`
+are the same thing: the MCP makes sure its serve runs and returns its URL,
+which also hosts the web UI (2.x has no separate `opencode web`).
 
 ### 6.3 MCP pulse
 
@@ -503,7 +511,9 @@ inspect sessions, and diagnose servers without leaving the chat.
 
 | Symptom | Cause | Fix |
 |---|---|---|
-| `startup_probe.opencode_serve: false` | opencode serve not running | Start `opencode serve` (or allow autostart on first call) |
+| `startup_probe.opencode_serve: false` | opencode serve not running | Nothing: the first serve-dependent call starts it |
+| `opencode serve unavailable: 401 ...` | A serve the MCP did not start holds :4097 | Stop that process; the next call starts the MCP's own |
+| `... not an opencode v2 API` | opencode 1.x CLI or serve | Install opencode 2.x (`scoop install versions/opencode2`), stop the 1.x serve |
 | Run stuck in `queued` | Job store locked by another process | Wait for the other client, or restart the backend |
 | `Prefab cards not registered` on stderr | prefab-ui not synced or disabled | `uv sync`, or unset `OPENCODE_CLI_MCP_PREFAB_APPS=0` |
 | Webapp shows "Failed to fetch" | Backend not running on 10951 | `just api` or restart via the topbar restart button |

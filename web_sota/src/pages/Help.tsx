@@ -50,7 +50,15 @@ const ENVS: { name: string; effect: string }[] = [
   { name: "OPENCODE_DB_PATH", effect: "Depot location override (default ~/.local/share/opencode/opencode.db)" },
   { name: "OPENCODE_CLI_MCP_RAG_ENABLED", effect: "0 disables RAG endpoints (default 1)" },
   { name: "OPENCODE_CLI_MCP_BACKUP_INTERVAL_HOURS", effect: "Autobackup cadence, 0 disables (default 24)" },
-  { name: "OPENCODE_SERVER_PASSWORD", effect: "Set ONLY for a password-protected (desktop :4096) serve" },
+  {
+    name: "OPENCODE_SERVER_PASSWORD",
+    effect: "Basic auth for the 2.x serve; if set it wins and is passed to the serve the MCP spawns",
+  },
+  {
+    name: "OPENCODE_CLI_MCP_SERVE_PASSWORD",
+    effect: "Pinned serve password (default: generated, %LOCALAPPDATA%/opencode-cli-mcp/serve_password)",
+  },
+  { name: "OPENCODE_CLI_MCP_MAX_SESSIONS", effect: "Cap when following session-list cursors (default 2000)" },
 ];
 
 const ENDPOINTS: { method: string; path: string; notes: string }[] = [
@@ -70,8 +78,14 @@ const FIXES: { symptom: string; cause: string; fix: string }[] = [
   {
     symptom: '"opencode serve is unreachable" red banner, Offline / unknown',
     cause:
-      "Backend answered but serve is down: autostart failed (binary off PATH) or a stale password-locked serve squats :4097. Seen 2026-10-05/06.",
-    fix: "Restart the backend: .\\start.ps1 -BackendOnly -NoBrowser. If it persists, kill the :4097 holder (Get-NetTCPConnection -LocalPort 4097) and let the backend respawn it.",
+      "Backend answered but serve is down: autostart failed (binary off PATH), a serve the MCP did not start squats :4097 (401), or an opencode 1.x CLI/serve is in use (not an opencode v2 API).",
+    fix: "Restart the backend: .\\start.ps1 -BackendOnly -NoBrowser. If it persists, kill the :4097 holder (Get-NetTCPConnection -LocalPort 4097) and let the backend respawn it. Check opencode --version is 2.x and read %LOCALAPPDATA%\\opencode-cli-mcp\\serve.log.",
+  },
+  {
+    symptom: '"can\'t find opencode server" after upgrading opencode to 2.x',
+    cause:
+      "opencode 2.x moved the serve API under /api/* with mandatory auth; every v1 path returns the web UI as 200 text/html. Older opencode-cli-mcp builds cannot talk to it.",
+    fix: "Update opencode-cli-mcp (2026-12-05 or later) and restart both the stdio MCP server and the backend.",
   },
   {
     symptom: '"Backend unreachable" amber banner, every card ? / 0',
@@ -101,9 +115,10 @@ const FIXES: { symptom: string; cause: string; fix: string }[] = [
     fix: "start.ps1 clears holders automatically. Manual: Get-NetTCPConnection -LocalPort <port> then Stop-Process on the owner.",
   },
   {
-    symptom: "Serve on :4096 returns 401",
-    cause: "That is the desktop app's password-protected serve, not ours.",
-    fix: "The backend uses its own serve on :4097. To talk to the desktop's instead, set OPENCODE_SERVER_PASSWORD (+ optional OPENCODE_SERVER_USERNAME).",
+    symptom: "Serve returns 401",
+    cause:
+      "opencode 2.x serve always requires a password and picks a random one unless OPENCODE_SERVER_PASSWORD is set, so a serve started by hand or by the desktop app (:4096) is not ours.",
+    fix: "Stop the foreign serve on :4097 so the backend starts its own, or set OPENCODE_CLI_MCP_SERVE_PASSWORD to its password. For the desktop's :4096 serve, point OPENCODE_SERVE_URL at it and set OPENCODE_SERVER_PASSWORD.",
   },
   {
     symptom: "RAG endpoints 503 / RAGUnavailableError",
@@ -395,7 +410,8 @@ export function Help() {
           <p className="text-zinc-300 mb-4">
             The wrapped thing is <span className="text-zinc-100 font-medium">opencode</span>
             (opencode.ai) - an AI coding-agent CLI. This server does not reimplement it: every live session, agent run,
-            and provider call goes through opencode's own HTTP API (`opencode serve`). Tested with opencode 1.18.x.
+            and provider call goes through opencode's own HTTP API (`opencode serve`). Requires opencode 2.x (tested
+            with 2.2.5; 1.x is no longer supported).
           </p>
           <div className="bg-surface-light border border-surface-border rounded-xl overflow-hidden mb-4">
             <div className="px-4 py-2.5 border-b border-zinc-800/60 text-sm">
@@ -403,14 +419,16 @@ export function Help() {
               <span className="text-zinc-200">
                 Headless, spawned by the backend:{" "}
                 <code className="font-mono text-xs bg-zinc-800 px-1.5 py-0.5 rounded">opencode serve --port 4097</code>{" "}
-                from the scoop shim (this machine). Nothing to start by hand.
+                from the scoop shim (this machine), with a password the backend pins so it can log in. Nothing to start
+                by hand, and do not: a hand-started 2.x serve picks a random password.
               </span>
             </div>
             <div className="px-4 py-2.5 border-b border-zinc-800/60 text-sm">
               <span className="text-zinc-500 block text-xs uppercase tracking-wider mb-0.5">Headless vs GUI</span>
               <span className="text-zinc-200">
-                The backend uses the headless serve. The opencode desktop app runs its own password-locked serve on
-                :4096, and the terminal UI (`opencode` TUI) is interactive - both are separate from this stack.
+                The backend uses its own serve, which in 2.x also hosts the opencode web UI at the same URL. The
+                opencode desktop app runs its own password-locked serve on :4096, and the terminal UI (`opencode` TUI)
+                is interactive - both are separate from this stack.
               </span>
             </div>
             <div className="px-4 py-2.5 border-b border-zinc-800/60 text-sm">

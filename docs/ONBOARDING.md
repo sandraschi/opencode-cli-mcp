@@ -46,8 +46,12 @@ first. That wait is normal, not a hang.
 
 Download the NSIS installer. First launch copies `.env.example` to
 `%LOCALAPPDATA%\com.sandraschi.opencode-cli-mcp\.env` and opens the
-dashboard. opencode serve must be started separately (the operator
-shell does not bundle the opencode CLI).
+dashboard. The opencode 2.x CLI must be installed separately (the operator
+shell does not bundle it: `scoop bucket add versions`, then
+`scoop install versions/opencode2`); the backend then starts its own serve.
+Do not start `opencode serve` by hand on :4097: 2.x picks a random password
+for a serve started without `OPENCODE_SERVER_PASSWORD`, and the backend cannot
+log in to it.
 
 ## 5. LLM chat
 
@@ -59,6 +63,7 @@ Anthropic, Gemini, OpenRouter) in Settings.
 
 - Backend red dot → topbar restart button (desktop shell), `just api`, or `.\start.ps1`.
 - `opencode serve` unreachable in status → the backend autospawns its own
-  serve on :4097, so restart the backend (`.\\start.ps1`). If it persists,
-  see docs/TROUBLESHOOTING.md (binary resolution, stale password squat).
+  serve on :4097, so restart the backend (`.\\start.ps1`). The status message
+  names the cause. If it persists, see docs/TROUBLESHOOTING.md (opencode 2.x
+  required, binary resolution, foreign serve squatting the port with 401s).
 - See docs/integration-guide.md and docs/USAGE.md for depth.

@@ -18,7 +18,9 @@ not ASGI-callable — every request 500s).
 |-----|---------|---------|
 | `OPENCODE_SERVE_URL` | `http://127.0.0.1:4097` | Serve to talk to (dedicated port; 4096 is the desktop app's locked serve) |
 | `OPENCODE_BINARY` | pinned to scoop shim in `fleet-start.config.ps1` (`shutil.which` fallback) | Explicit path wins; required when shims are off PATH (service shells) |
-| `OPENCODE_SERVER_PASSWORD` / `OPENCODE_SERVER_USERNAME` | — | Basic auth when talking to a password-protected (desktop) serve |
+| `OPENCODE_SERVER_PASSWORD` / `OPENCODE_SERVER_USERNAME` | unset / `opencode` | Basic auth for the 2.x serve (always required). If set, it wins and is also passed to the serve the MCP spawns |
+| `OPENCODE_CLI_MCP_SERVE_PASSWORD` | generated, persisted in `%LOCALAPPDATA%/opencode-cli-mcp/serve_password` | Password the MCP pins for its own serve (shared by stdio server and backend). Set it to use a serve started elsewhere |
+| `OPENCODE_CLI_MCP_MAX_SESSIONS` | `2000` | Cap when following session-list cursors (status count, grep) |
 | `OPENCODE_DB_PATH` | `~/.local/share/opencode/opencode.db` | Depot location override |
 | `OPENCODE_CLI_MCP_RAG_ENABLED` | `1` | `0` disables RAG dependencies/endpoints |
 | `OPENCODE_CLI_MCP_EMBEDDING_MODEL` | `BAAI/bge-small-en-v1.5` | Embedding model for the session index |
@@ -75,6 +77,18 @@ New-NetFirewallRule -DisplayName "opencode-cli-mcp frontend (Tailscale)" `
 
 Remove with `Remove-NetFirewallRule -DisplayName "opencode-cli-mcp *"`.
 
-For interactive agent sessions (not just browsing the depot), `opencode web`
-also serves a browser UI; point it at the same Tailscale address once
-`BIND_LAN=1` is in play. RustDesk is then only the fallback.
+For interactive agent sessions (not just browsing the depot), the opencode 2.x
+serve also hosts the browser UI (there is no separate `opencode web` any more):
+start it with `--hostname 0.0.0.0` on the same Tailscale address once
+`BIND_LAN=1` is in play, and use `opencode pair` for the one-time login link.
+RustDesk is then only the fallback.
+
+## Serve logs and state
+
+Files the MCP keeps in `%LOCALAPPDATA%\opencode-cli-mcp\`:
+
+| File | Purpose |
+|------|---------|
+| `serve_password` | Pinned Basic-auth password for the serve the MCP spawns |
+| `serve.log` | stdout/stderr of the spawned `opencode serve` (appended) |
+| `jobs.db` | Run job store shared by stdio server and backend |

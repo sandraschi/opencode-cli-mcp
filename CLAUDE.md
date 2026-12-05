@@ -15,7 +15,7 @@ MCP server that wraps opencode's `opencode serve` HTTP API into MCP tools, with 
 
 ## Architecture
 
-- MCP server talks to `opencode serve` HTTP API (default http://127.0.0.1:4097)
+- MCP server talks to the opencode 2.x `opencode serve` HTTP API (default http://127.0.0.1:4097; `/api/*`, Basic auth with a password the client pins and passes to the serve it spawns). opencode < 2.0 is not supported
 - Webapp backend (FastAPI, port 10951) bridges MCP tools to REST
 - Webapp frontend (Vite, port 10950) proxies /api to backend
 - Tools in `src/opencode_cli_mcp/tools/`: sessions, runs, agent, status

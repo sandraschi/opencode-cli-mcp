@@ -32,14 +32,19 @@ offline.
   `opencode_system(action="status")` under `data.startup_probe`. A failed
   probe does not block tool calls - the first run action attempts an
   autostart of the serve process.
+- **opencode 2.x only**: the client speaks the 2.x serve API (`/api/*`,
+  mandatory Basic auth). A 1.x CLI or serve on the port is reported as
+  "not an opencode v2 API".
 - **Autostart**: if `opencode serve` is down, the first tool call that
-  needs it spawns the process. The binary is `OPENCODE_BINARY` when set
-  (pinned to the scoop shim in `fleet-start.config.ps1` — service shells
-  lack shims on PATH), else resolved via `shutil.which()` (covers
-  npm-installed `.CMD` shims). A stale password-locked serve squatting the
-  port after a desktop password rotation blocks respawn - kill the holder.
-  Serve health is normalized to `status: "ok"` (serve itself returns only
-  `healthy`, no status key).
+  needs it spawns the process with a pinned password (`OPENCODE_SERVER_PASSWORD`,
+  else `OPENCODE_CLI_MCP_SERVE_PASSWORD`, else a generated one persisted in
+  `%LOCALAPPDATA%\opencode-cli-mcp\serve_password`) and logs its output to
+  `serve.log` in the same folder. The binary is `OPENCODE_BINARY` when set
+  (pinned to the scoop shim in `fleet-start.config.ps1`; service shells
+  lack shims on PATH), else resolved via `shutil.which()`. A serve the MCP
+  did not start squatting the port answers 401 and blocks respawn: the tool
+  message says so; tell the user to stop that process. Serve health is
+  normalized to `status: "ok"`.
 - **Tool registry**: all tools are declared in a single `TOOL_REGISTRY`;
   the REST `/api/capabilities`, `/api/tools`, and `/api/v1/diagnostics`
   endpoints derive from it, so the surface you see is exactly what is
@@ -227,7 +232,9 @@ failure in one run does not cascade.
 
 1. Start the agent (`wait=false`).
 2. Read its messages mid-task: `opencode_sessions(action="messages")`.
-3. Send corrections: `opencode_sessions(action="send", message=...)`.
+3. Send corrections: `opencode_sessions(action="send", message=...)`. This
+   only queues the prompt (opencode 2.x is async); read `messages` again for
+   the agent's reply.
 4. Review the final diff and export the session for the record.
 
 This turns blind delegation into supervised pair-programming with a
@@ -446,7 +453,7 @@ When a tool returns `success: false`, respond to the user with the
 | `not_found` | session/job id wrong | List first (`sessions`/`runs` list actions) and retry with a valid id |
 | `validation` | bad arguments | Re-read the tool schema, fix the parameter, retry |
 | `timeout` | blocking call exceeded | Switch to `wait=false` + polling |
-| `auth` | opencode serve requires credentials | Check `OPENCODE_SERVER_USERNAME`/`OPENCODE_SERVER_PASSWORD` config; do not log secrets |
+| `auth` | 401: a serve not started by the MCP holds the port (2.x always requires a password) | Ask the user to stop that serve so the MCP can start its own, or set `OPENCODE_CLI_MCP_SERVE_PASSWORD` to its password; do not log secrets |
 | `database_locked` | depot busy | Retry after a pause; destructive ops prefer an idle opencode |
 
 Never fabricate a session, run, or diff result to satisfy a request -

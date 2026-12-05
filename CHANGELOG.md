@@ -36,6 +36,17 @@
 - `send_message` is asynchronous on v2: it returns the queued inbox entry,
   not the assistant reply; poll messages for the answer.
 
+### Docs
+- README, INSTALL path, CLAUDE.md, llms(-full).txt, docs/ (CONFIGURATION,
+  TROUBLESHOOTING, DEVELOPMENT, ONBOARDING, TOOLS), agent prompts and the
+  webapp Help page updated for opencode 2.x: install via scoop
+  `versions/opencode2` (npm `opencode-ai` is still 1.x), do not hand-start
+  serve on :4097, new env vars `OPENCODE_CLI_MCP_SERVE_PASSWORD` /
+  `OPENCODE_CLI_MCP_MAX_SESSIONS`, `serve.log`, async `send`, `run` flag
+  changes, new troubleshooting entries (401, "not an opencode v2 API").
+  The user guide no longer claims `just start` launches serve (the backend
+  starts it on demand).
+
 ## 0.2.11 - 2026-10-21
 
 ### Added

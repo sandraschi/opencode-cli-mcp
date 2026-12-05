@@ -46,7 +46,11 @@ All releases, older versions, and the `.mcpb` bundle: [Releases](https://github.
 | Manual setup, prerequisites, troubleshooting | [INSTALL.md](INSTALL.md) |
 | Development setup and build recipes | [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) |
 
-Every path needs the `opencode` CLI installed (`npm i -g opencode-ai`).
+Every path needs the **opencode 2.x** CLI installed. On Windows:
+`scoop bucket add versions`, then `scoop install versions/opencode2` (the npm
+package `opencode-ai` is still 1.x, which this server no longer supports). The
+backend starts its own `opencode serve` on :4097 with a pinned password; do not
+start one there by hand.
 
 
 ## MCP Tools

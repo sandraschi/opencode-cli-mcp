@@ -55,7 +55,7 @@ opencode-cli-mcp/
 │       └── tools.py         # GET /api/tools (from registry)
 ├── src/opencode_cli_mcp/
 │   ├── server.py            # FastMCP 3.4 app + mcp_app/http_app
-│   ├── client.py            # httpx client → opencode serve (shutil.which binary)
+│   ├── client.py            # httpx client → opencode 2.x serve (/api/*, Basic auth, v1-shape normalizers)
 │   ├── depot.py             # Direct SQLite access to opencode.db (depot ops)
 │   ├── job_store.py         # Async job tracking
 │   ├── registry.py          # Shared tool definitions
@@ -175,7 +175,8 @@ Run individually:
 ```powershell
 uv run python -m api.main           # Unified backend :10951 (REST + MCP /mcp)
 Set-Location web_sota; npm run dev  # Frontend :10950
-opencode serve --port 4097          # opencode HTTP API (dedicated port; autostarted by proxy if down)
+# opencode serve (:4097) is started by the backend / stdio server on demand with a
+# pinned password; do not start it by hand (2.x would pick a random password)
 ```
 
 ## Build/Test
@@ -209,11 +210,14 @@ cd web_sota; npm run biome:ci   # frontend lint
 
 ## Notes
 
-- `opencode serve` autostarts on first tool call if down (binary resolved via `shutil.which` - npm `.cmd` shims work)
+- Requires opencode **2.x** (scoop `versions/opencode2`; npm `opencode-ai` is still 1.x). The 2.x serve API is `/api/*` with `{"data": ...}` envelopes and mandatory Basic auth; every other path returns the web UI as 200 text/html
+- `opencode serve` autostarts on first tool call if down (binary `OPENCODE_BINARY` or `shutil.which`), with a pinned password (`OPENCODE_SERVER_PASSWORD` > `OPENCODE_CLI_MCP_SERVE_PASSWORD` > generated `%LOCALAPPDATA%/opencode-cli-mcp/serve_password`); output in `serve.log` there. A foreign serve on the port (401) is reported, not overwritten
+- `opencode_sessions(action="send")` is async in 2.x: it queues the prompt; poll `messages` for the reply
+- `opencode_runs start`: 2.x `run` has no `--dir`/`--variant`; project = process cwd, variant sent as `--model provider/model#variant`
 - The backend is one ASGI app: REST + FastMCP on a single port (10951)
 - `opencode_depot` reads the opencode SQLite DB directly (`~/.local/share/opencode/opencode.db`, `OPENCODE_DB_PATH` override) - works offline, no serve needed
 - `opencode_backups` snapshots the DB with the SQLite online backup API (consistent while serve runs) and zips the config dir; autobackup on startup + every `OPENCODE_CLI_MCP_BACKUP_INTERVAL_HOURS` (default 24, 0 off), rotation `OPENCODE_CLI_MCP_BACKUP_RETENTION` (10), disk guard `OPENCODE_CLI_MCP_BACKUP_MIN_FREE_MB` (500), dir `OPENCODE_CLI_MCP_BACKUP_DIR`
-- Session rename/delete has TWO paths: live (`opencode_sessions` action=rename/delete via PATCH/DELETE /session/{id} on `opencode serve` - race-free, UI updates immediately) and offline (`opencode_depot` action=rename/delete direct SQLite). Prefer the live path while opencode is running - a direct-DB title write can be overwritten by the server's next session save.
+- Session rename/delete has TWO paths: live (`opencode_sessions` action=rename/delete via PATCH/DELETE /api/session/{id} on `opencode serve` - race-free, UI updates immediately) and offline (`opencode_depot` action=rename/delete direct SQLite). Prefer the live path while opencode is running - a direct-DB title write can be overwritten by the server's next session save.
 - Frontend proxies `/api/*`, `/docs`, `/openapi.json`, `/redoc` to backend
 - Experimental light-mode toggle in the topbar (CSS invert hack, `ocmcp-light-mode` key)
 - Fleet port scanner in fleet.py probes all WEBAPP_PORTS.md entries
