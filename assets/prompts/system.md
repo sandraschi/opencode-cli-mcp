@@ -26,7 +26,12 @@ offline.
   `XDG_DATA_HOME`, overridable with `OPENCODE_DB_PATH`). The depot adds
   operations the opencode serve API does not expose: archiving, permanent
   deletion, global transcript search, and statistics. Because it reads the
-  database directly, it works without `opencode serve` running.
+  database directly, it works without `opencode serve` running. On an
+  opencode 2.x database it reads the `session_v2` / `session_message` /
+  `session_part` tables (the 1.x tables there are frozen at the upgrade);
+  its writes (rename, archive, unarchive, delete) then go through
+  `opencode api` to the running opencode background service instead of the
+  database, so they need that service and fail with a clear error without it.
 - **Startup probe**: on server start, a shallow non-fatal connectivity check
   of `opencode serve` runs; its result is exposed through
   `opencode_system(action="status")` under `data.startup_probe`. A failed

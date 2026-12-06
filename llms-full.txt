@@ -56,7 +56,7 @@ opencode-cli-mcp/
 ├── src/opencode_cli_mcp/
 │   ├── server.py            # FastMCP 3.4 app + mcp_app/http_app
 │   ├── client.py            # httpx client → opencode 2.x serve (/api/*, Basic auth, v1-shape normalizers)
-│   ├── depot.py             # Direct SQLite access to opencode.db (depot ops)
+│   ├── depot.py             # Direct SQLite reads of opencode.db (1.x and 2.x schemas); 2.x writes via `opencode api`
 │   ├── job_store.py         # Async job tracking
 │   ├── registry.py          # Shared tool definitions
 │   └── tools/
@@ -217,7 +217,8 @@ cd web_sota; npm run biome:ci   # frontend lint
 - The backend is one ASGI app: REST + FastMCP on a single port (10951)
 - `opencode_depot` reads the opencode SQLite DB directly (`~/.local/share/opencode/opencode.db`, `OPENCODE_DB_PATH` override) - works offline, no serve needed
 - `opencode_backups` snapshots the DB with the SQLite online backup API (consistent while serve runs) and zips the config dir; autobackup on startup + every `OPENCODE_CLI_MCP_BACKUP_INTERVAL_HOURS` (default 24, 0 off), rotation `OPENCODE_CLI_MCP_BACKUP_RETENTION` (10), disk guard `OPENCODE_CLI_MCP_BACKUP_MIN_FREE_MB` (500), dir `OPENCODE_CLI_MCP_BACKUP_DIR`
-- Session rename/delete has TWO paths: live (`opencode_sessions` action=rename/delete via PATCH/DELETE /api/session/{id} on `opencode serve` - race-free, UI updates immediately) and offline (`opencode_depot` action=rename/delete direct SQLite). Prefer the live path while opencode is running - a direct-DB title write can be overwritten by the server's next session save.
+- Session rename/delete has TWO paths: live (`opencode_sessions` action=rename/delete via PATCH/DELETE /api/session/{id} on `opencode serve` - race-free, UI updates immediately) and depot (`opencode_depot` action=rename/delete). On opencode 1.x the depot path writes SQLite directly (prefer the live path while opencode runs - a direct-DB title write can be overwritten by the server's next save); on opencode 2.x the depot path also goes through the server, via `opencode api` to the background service, because 2.x keeps an event log beside the session rows.
+- Depot reads on opencode 2.x use `session_v2` / `session_message` / `session_part`; the 1.x tables in a 2.x database are frozen at the upgrade. Assistant text is either inline in `session_message.data.content` or, in newer rows, in `session_part`. Transcript search without a time filter widens newest-first (30 days, 180 days, all) and stops at `limit`; a term with few or no hits scans all message JSON (minutes on a multi-GB database)
 - Frontend proxies `/api/*`, `/docs`, `/openapi.json`, `/redoc` to backend
 - Experimental light-mode toggle in the topbar (CSS invert hack, `ocmcp-light-mode` key)
 - Fleet port scanner in fleet.py probes all WEBAPP_PORTS.md entries

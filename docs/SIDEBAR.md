@@ -25,8 +25,9 @@ is active.
   backed by the depot `list_sessions` path (active sessions, newest first).
 - Jump-to-session via the desktop command palette (`Ctrl+K`, Sessions category).
 - New-session-here via the `opencode://new-session` deep link.
-- Right-click: Rename, Archive, **Delete** (MsgBox confirm + depot FK cascade +
-  backup rotation), Undo via backups, Star / Rate / Comment (local `sidecar.ini`,
+- Right-click: Rename, Archive, **Delete** (MsgBox confirm + depot delete, which is
+  an FK cascade on opencode 1.x and an `opencode api` call to the background
+  service on 2.x, + backup rotation), Undo via backups, Star / Rate / Comment (local `sidecar.ini`,
   Mark column), Copy session id.
 - Hover any row: wrapped chat-tail tooltip (YOU/AI, from depot transcripts).
 - Preview pane under the list: selectable tail of the focused session.

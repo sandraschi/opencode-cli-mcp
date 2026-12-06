@@ -32,6 +32,29 @@
   `web` subcommand; serve hosts the web UI) so the serve gets the known
   password.
 
+- Depot on opencode 2.x (2026-12-06): every depot read used the 1.x tables
+  `session` / `message` / `part`, which a 2.x database keeps frozen at the
+  upgrade (on Goliath since 2026-11-17). List, get, transcript, search,
+  stats, usage series and both RAG indexes therefore stopped at that date,
+  and offline rename/archive/delete wrote to tables nothing reads any more.
+  The depot now picks the 2.x tables (`session_v2`, `session_message`,
+  `session_part`) whenever `session_v2` exists; 1.x databases still work.
+  Transcripts and the indexes read assistant text inline from
+  `session_message.data.content` or from `session_part` (newer rows), and
+  the code index takes changed files from `snapshot.files`.
+- Depot writes on opencode 2.x go through `opencode api` (PATCH / DELETE
+  `/api/session/{id}`) to the running background service instead of the
+  database, because 2.x keeps an event log beside the session rows. No
+  password is read; a 404 reports "not found", any other failure raises a
+  clear error. Verified live: rename, archive, unarchive and delete of a
+  throwaway session.
+- Transcript search on 2.x counts only prose hits (user text, assistant text
+  entries) in SQL, so file paths and tool calls containing the term no
+  longer crowd out real hits; without a time filter it widens newest-first
+  (30 days, 180 days, all time) and stops at `limit`. On Goliath's 15 GB
+  database common terms return 10 hits in about 0.4 s; a term with few or no
+  hits still scans all 2.1 GB of message JSON (30 s warm, minutes cold).
+
 ### Changed
 - `send_message` is asynchronous on v2: it returns the queued inbox entry,
   not the assistant reply; poll messages for the answer.

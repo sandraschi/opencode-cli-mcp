@@ -30,10 +30,11 @@ import os
 import re
 import sqlite3
 import threading
+from itertools import islice
 from pathlib import Path
 from typing import Any
 
-from opencode_cli_mcp.depot import default_db_path
+from opencode_cli_mcp.depot import default_db_path, iter_entries, session_table, snapshot_files
 
 logger = logging.getLogger(__name__)
 
@@ -178,24 +179,14 @@ def index_state() -> dict[str, Any]:
 
 
 def _collect_session_texts(conn: sqlite3.Connection, session_id: str, title: str) -> list[str]:
-    """Collect text-part bodies for one session (tail-biased, skip empty)."""
-    rows = conn.execute(
-        """
-        SELECT p.data FROM part p
-        WHERE p.session_id = ?
-          AND json_extract(p.data, '$.type') = 'text'
-        ORDER BY p.time_created ASC
-        LIMIT ?
-        """,
-        (session_id, MAX_PARTS_PER_SESSION),
-    ).fetchall()
+    """Collect text bodies for one session, oldest first, skipping empty ones.
+
+    Works on both depot schemas (see ``depot.iter_entries``).
+    """
     out: list[str] = []
-    for (data,) in rows:
-        try:
-            body = json.loads(data).get("text", "")
-        except (json.JSONDecodeError, AttributeError):
-            continue
-        body = (body or "").strip()
+    for _role, _ts, entry in islice(iter_entries(conn, session_id, kinds=("text",)), MAX_PARTS_PER_SESSION):
+        body = entry.get("text")
+        body = body.strip() if isinstance(body, str) else ""
         if body:
             out.append(body[:MAX_PART_CHARS])
     return out
@@ -257,26 +248,11 @@ def _collect_code_rows(conn: sqlite3.Connection, session: dict[str, Any]) -> lis
       refactor. Bodies are capped and rows deduped per session.
     """
     rows: list[dict[str, Any]] = []
-    for (data,) in conn.execute(
-        "SELECT data FROM part WHERE session_id = ? AND json_extract(data, '$.type') = 'patch' LIMIT 500",
-        (session["id"],),
-    ):
-        try:
-            p = json.loads(data)
-        except (json.JSONDecodeError, TypeError):
-            continue
-        for f in (p.get("files") or [])[:50]:
-            if isinstance(f, str) and f.strip():
-                rows.append({"kind": "patch", "path": f.strip()[:500], "body": f.strip()[:MAX_CODE_BODY_CHARS]})
+    # 1.x patch parts and 2.x snapshot.files both list the changed files.
+    for f in snapshot_files(conn, session["id"])[:MAX_CODE_ROWS_PER_SESSION]:
+        rows.append({"kind": "patch", "path": f[:500], "body": f[:MAX_CODE_BODY_CHARS]})
 
-    for (data,) in conn.execute(
-        "SELECT data FROM part WHERE session_id = ? AND json_extract(data, '$.type') = 'tool' LIMIT 2000",
-        (session["id"],),
-    ):
-        try:
-            p = json.loads(data)
-        except (json.JSONDecodeError, TypeError):
-            continue
+    for _role, _ts, p in islice(iter_entries(conn, session["id"], kinds=("tool",)), 2000):
         state = p.get("state") or {}
         inp = state.get("input")
         if not isinstance(inp, dict):
@@ -421,7 +397,8 @@ def index_new_sessions(limit_sessions: int | None = None, batch_size: int = 50) 
         conn = sqlite3.connect(f"file:{db_path.as_posix()}?mode=ro", uri=True)
         conn.row_factory = sqlite3.Row
         try:
-            total = conn.execute("SELECT COUNT(*) FROM session WHERE time_updated > ?", (watermark,)).fetchone()[0]
+            stable = session_table(conn)
+            total = conn.execute(f"SELECT COUNT(*) FROM {stable} WHERE time_updated > ?", (watermark,)).fetchone()[0]
             if limit_sessions is not None:
                 total = min(total, limit_sessions)
             _set_state(total_sessions=total)
@@ -447,8 +424,8 @@ def index_new_sessions(limit_sessions: int | None = None, batch_size: int = 50) 
                     break
                 if first_run:
                     rows = conn.execute(
-                        """
-                        SELECT id, title, agent, directory, time_updated FROM session
+                        f"""
+                        SELECT id, title, agent, directory, time_updated FROM {stable}
                         WHERE (? IS NULL OR time_updated < ?)
                         ORDER BY time_updated DESC LIMIT ?
                         """,
@@ -456,8 +433,8 @@ def index_new_sessions(limit_sessions: int | None = None, batch_size: int = 50) 
                     ).fetchall()
                 else:
                     rows = conn.execute(
-                        """
-                        SELECT id, title, agent, directory, time_updated FROM session
+                        f"""
+                        SELECT id, title, agent, directory, time_updated FROM {stable}
                         WHERE time_updated > ? ORDER BY time_updated ASC LIMIT ?
                         """,
                         (watermark, batch),
@@ -529,15 +506,16 @@ def reindex_code_all(batch_size: int = 100) -> dict[str, Any]:
         conn = sqlite3.connect(f"file:{db_path.as_posix()}?mode=ro", uri=True)
         conn.row_factory = sqlite3.Row
         try:
-            total = conn.execute("SELECT COUNT(*) FROM session").fetchone()[0]
+            stable = session_table(conn)
+            total = conn.execute(f"SELECT COUNT(*) FROM {stable}").fetchone()[0]
             _set_state(total_sessions=total)
             done_sessions = 0
             done_code = 0
             cursor = None  # DESC boundary (exclusive), newest first
             while True:
                 rows = conn.execute(
-                    """
-                    SELECT id, title, agent, directory, time_updated FROM session
+                    f"""
+                    SELECT id, title, agent, directory, time_updated FROM {stable}
                     WHERE (? IS NULL OR time_updated < ?)
                     ORDER BY time_updated DESC LIMIT ?
                     """,
