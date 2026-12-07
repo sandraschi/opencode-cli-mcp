@@ -67,3 +67,7 @@ data/
 web_sota/tsconfig.tsbuildinfo
 
 cua-reports/
+
+# editor and agent backup files
+*.bak-*
+*.bak_*
