@@ -46,6 +46,7 @@ DB_PATH_ENV = "OPENCODE_DB_PATH"
 # the live models.json rates. Keyed by model id from session.model JSON.
 _MODEL_PRICES: dict[str, tuple[float, float, float, float]] = {
     # (input, output, reasoning, cache_read) per 1M tokens
+    "deepseek-flash": (0.15, 0.60, 0.60, 0.003),  # V4.1 Flash, off-peak
     "deepseek-v4-flash": (0.14, 0.28, 0.28, 0.0028),
     "deepseek-v4-pro": (0.435, 0.87, 0.87, 0.003625),
     "deepseek-chat": (0.14, 0.28, 0.28, 0.0028),
