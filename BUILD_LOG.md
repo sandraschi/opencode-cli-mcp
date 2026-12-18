@@ -22,10 +22,13 @@ launch check keeps stdin open for stdio MCP.
 - `native/target/release/bundle/nsis/Opencode Cli MCP_0.2.12_x64-setup.exe` (same bytes)
 - `dist/opencode-cli-mcp-backend.exe` 114.5 MB (PyInstaller onefile; embedded in installer)
 
-**CUA-NSIS:** see entry below after smoke run (optional gate; 0.2.11 was 12/12).
+**CUA-NSIS:** 12/12 phases on `dist/opencode-cli-mcp-0.2.12-setup.exe` (17-page nav, 65 request-log
+receipts). First run reported diagnostics `0.2.11` because PyInstaller ran before
+`capabilities.py` `SELF_VERSION` landed in `37819fd`; `just build-native` was rerun and
+post-install health/diagnostics now report **0.2.12** on the shipped installer.
 
 **Commits on main (release):** `7eb0583` version bump, `37819fd` OpenCode 2.x tools/plugin/tests/mcpb,
-`0742961` docs stack 2.6; prior session fixes `c92aa69`, `6c0167e`.
+`0742961` docs stack 2.6, `4f44f90` build log; prior session fixes `c92aa69`, `6c0167e`.
 
 ---
 
