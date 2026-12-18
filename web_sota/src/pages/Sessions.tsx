@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { motion } from "framer-motion";
 import {
   Download,
@@ -14,7 +14,7 @@ import {
   Star,
   Trash2,
 } from "lucide-react";
-import { api, type DepotSession, type Session, type SessionMessage } from "../services/api";
+import { api, type DepotSession, type DepotTranscriptEntry, type SessionMessage } from "../services/api";
 
 type DetailTab = "overview" | "transcript" | "diff";
 
@@ -47,6 +47,18 @@ function msgText(msg: SessionMessage): string {
     .filter((p) => p.type === "text" && p.text && p.text.trim())
     .map((p) => String(p.text))
     .join("\n");
+}
+
+function transcriptToMessages(entries: DepotTranscriptEntry[]): SessionMessage[] {
+  return entries.map((entry) => ({
+    role: entry.role,
+    createdAt: entry.ts ?? undefined,
+    info: {
+      role: entry.role,
+      time: typeof entry.ts === "number" ? { created: entry.ts } : undefined,
+    },
+    parts: [{ type: "text", text: entry.text }],
+  }));
 }
 
 function msgRole(msg: SessionMessage): string {
@@ -95,10 +107,9 @@ function exportTranscript(title: string, sessionId: string, messages: SessionMes
 }
 
 export function Sessions() {
-  // List rows come from the offline depot (/depot/sessions): full history,
-  // filters, sort, pagination. The old live-serve list only showed the serve
-  // instance's project-scoped slice (e.g. 4 stale sessions). Detail actions
-  // (transcript/diff/rename/delete) still go through live serve when up.
+  // List and transcript both come from the offline depot. The live serve
+  // only knows the current project's sessions, so opening a historical card
+  // through /opencode/sessions left the conversation blank.
   const [sessions, setSessions] = useState<DepotSession[]>([]);
   const [total, setTotal] = useState(0);
   const [offset, setOffset] = useState(0);
@@ -118,7 +129,10 @@ export function Sessions() {
   const [tagDraft, setTagDraft] = useState("");
   const [view, setView] = useState<SessionView>("list");
   const [selected, setSelected] = useState<string | null>(null);
-  const [sessionDetail, setSessionDetail] = useState<Session | null>(null);
+  const selectedRef = useRef<string | null>(null);
+  const transcriptReq = useRef(0);
+  const [sessionDetail, setSessionDetail] = useState<DepotSession | null>(null);
+  const [transcriptError, setTranscriptError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [detailTab, setDetailTab] = useState<DetailTab>("overview");
@@ -245,14 +259,19 @@ export function Sessions() {
   };
 
   const loadMessages = useCallback(async (id: string) => {
+    const token = ++transcriptReq.current;
     setMessagesLoading(true);
+    setTranscriptError(null);
     try {
-      const res = await api.getSessionMessages(id, 300);
-      setMessages(res.data.messages ?? []);
-    } catch {
+      const res = await api.depotTranscript(id, 500);
+      if (transcriptReq.current !== token) return;
+      setMessages(transcriptToMessages(res.data.transcript ?? []));
+    } catch (e) {
+      if (transcriptReq.current !== token) return;
       setMessages([]);
+      setTranscriptError(e instanceof Error ? e.message : "Transcript failed");
     } finally {
-      setMessagesLoading(false);
+      if (transcriptReq.current === token) setMessagesLoading(false);
     }
   }, []);
 
@@ -269,16 +288,23 @@ export function Sessions() {
   }, []);
 
   const viewSession = async (id: string) => {
+    selectedRef.current = id;
     setSelected(id);
-    setDetailTab("overview");
+    setDetailTab("transcript");
     setTranscriptQuery("");
     setMessages([]);
+    setTranscriptError(null);
     setDiff(null);
+    const row = sessions.find((s) => s.id === id) ?? null;
+    if (row) setSessionDetail(row);
+    void loadMessages(id);
     try {
-      const res = await api.getSession(id);
+      const res = await api.depotGet(id);
+      if (selectedRef.current !== id) return;
       setSessionDetail(res.data.session);
     } catch {
-      setSessionDetail(null);
+      if (selectedRef.current !== id) return;
+      if (!row) setSessionDetail(null);
     }
   };
 
@@ -866,6 +892,10 @@ export function Sessions() {
                     <div className="flex-1 overflow-y-auto space-y-2 pr-1" data-testid="session-transcript">
                       {messagesLoading && messages.length === 0 ? (
                         <div className="text-zinc-500 text-sm py-8 text-center">Loading transcript...</div>
+                      ) : transcriptError ? (
+                        <div className="text-red-400 text-sm py-8 text-center" data-testid="session-transcript-error">
+                          {transcriptError}
+                        </div>
                       ) : filteredMessages.length === 0 ? (
                         <div className="text-zinc-500 text-sm py-8 text-center">
                           {transcriptQuery ? "No messages match the search." : "No text messages in this session."}
