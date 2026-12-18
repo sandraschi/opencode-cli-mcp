@@ -9,7 +9,7 @@
 ; Filter box, star-only, cost sort + totals, auto-refresh, left/right dock.
 ; Right-click = rename/archive/undo/star/rate/comment (sidecar.ini, Mark column).
 ; Includes phase-1 guards: strip tooltip, AppsKey menu, middle-click swallow.
-; Scope: OpenCode.exe only.
+; Scope: opencode-desktop.exe (OpenCode 2.6). OpenCode.exe still matches an older install.
 
 global STRIP_HEIGHT := 56
 global WINBTN_RESERVE := 220
@@ -40,8 +40,20 @@ LogErr(exc, mode) {
     return 0
 }
 
+; OpenCode 2.6 hosts the window in opencode-desktop.exe (class RuneWindow).
+; OpenCode.exe remains for an older install.
+OcWin() {
+    if (WinActive("ahk_exe opencode-desktop.exe"))
+        return "ahk_exe opencode-desktop.exe"
+    if (WinActive("ahk_exe OpenCode.exe"))
+        return "ahk_exe OpenCode.exe"
+    if (WinExist("ahk_exe opencode-desktop.exe"))
+        return "ahk_exe opencode-desktop.exe"
+    return "ahk_exe OpenCode.exe"
+}
+
 IsOpenCodeActive() {
-    return WinActive("ahk_exe OpenCode.exe") != 0
+    return WinActive(OcWin()) != 0
 }
 
 MouseInStrip() {
@@ -51,7 +63,7 @@ MouseInStrip() {
     try {
         CoordMode("Mouse", "Client")
         MouseGetPos(&mx, &my)
-        WinGetClientPos(, , &w, , "ahk_exe OpenCode.exe")
+        WinGetClientPos(, , &w, , OcWin())
         return my >= 0 && my <= STRIP_HEIGHT && mx >= 0 && mx <= w - WINBTN_RESERVE
     } catch {
         return false
@@ -59,8 +71,7 @@ MouseInStrip() {
 }
 
 RunClient(args, tsv) {
-    cmd := Format('cmd /c ""{1}" run --project "{2}" python "{3}" {4} > "{5}""', UV_EXE, REPO, CLIENT, args, tsv)
-    RunWait(cmd, REPO . "\sidebar", "Hide")
+    RunWait(ClientCmd(args, tsv), REPO . "\sidebar", "Hide")
     if (!FileExist(tsv)) {
         return ""
     }
@@ -68,8 +79,26 @@ RunClient(args, tsv) {
 }
 
 Mutate(args) {
-    cmd := Format('cmd /c ""{1}" run --project "{2}" python "{3}" {4}"', UV_EXE, REPO, CLIENT, args)
-    RunWait(cmd, REPO . "\sidebar", "Hide")
+    RunWait(ClientCmd(args, ""), REPO . "\sidebar", "Hide")
+}
+
+; args is the client subcommand. tsv empty means no stdout redirect (mutations).
+; cmd.exe strips the first and last quote when /c starts with a quote, so the
+; whole command is wrapped in a doubled pair.
+ClientCmd(args, tsv) {
+    global UV_EXE, REPO, CLIENT
+    py := REPO . "\.venv\Scripts\python.exe"
+    if (FileExist(py)) {
+        exe := py
+        tail := Format('"{1}" {2}', CLIENT, args)
+    } else {
+        exe := UV_EXE
+        tail := Format('run --project "{1}" python "{2}" {3}', REPO, CLIENT, args)
+    }
+    if (tsv = "") {
+        return Format('cmd /c ""{1}" {2}"', exe, tail)
+    }
+    return Format('cmd /c ""{1}" {2} > "{3}""', exe, tail, tsv)
 }
 
 MarkOf(sid) {
@@ -83,7 +112,7 @@ MarkOf(sid) {
     return mark
 }
 
-RefreshSessions(lv, keepFocus := true) {
+RefreshSessions(lv, keepFocus := true, withPreviews := false) {
     global Rows, Disp, Previews
     keep := ""
     if (keepFocus) {
@@ -99,38 +128,48 @@ RefreshSessions(lv, keepFocus := true) {
     try {
         data := RunClient("list", SESS_TSV)
         if (data = "") {
-            lv.Add(, "helper produced no file — check UV_EXE/HELPER paths", "", "", "", "")
+            lv.Add(, "helper produced no file", "", "", "", "")
         } else {
             for _, line in StrSplit(data, "`n", "`r") {
                 if (line = "") {
                     continue
                 }
+                ; sidebar_client.py list: id, title, directory, updated, model, cost
                 f := StrSplit(line, "`t")
-                if (f.Length < 7) {
+                if (f.Length < 6) {
                     continue
                 }
                 cost := 0.0
                 try {
-                    cost := Float(f[7])
+                    cost := Float(f[6])
                 } catch {
                 }
-                Rows.Push({id: f[1], title: f[2], dir: f[4], model: SubStr(f[6], 1, 30), updated: f[5], cost: cost})
+                Rows.Push({id: f[1], title: f[2], dir: f[3], model: SubStr(f[5], 1, 30), updated: f[4], cost: cost})
             }
-            prev := RunClient("previews", PREV_TSV)
-            for _, line in StrSplit(prev, "`n", "`r") {
-                if (line = "") {
-                    continue
-                }
-                p := StrSplit(line, "`t", , 2)
-                if (p.Length = 2) {
-                    Previews[p[1]] := p[2]
-                }
+            if (withPreviews) {
+                LoadPreviews()
             }
         }
     } catch as e {
         lv.Add(, "refresh failed: " . e.Message, "", "", "", "")
     }
     ApplyView(lv, keep)
+}
+
+; Transcript tails for every row. Not run on open: one depot read per session,
+; and RunWait stalls the panel until the whole pass returns.
+LoadPreviews() {
+    global Previews
+    prev := RunClient("previews", PREV_TSV)
+    for _, line in StrSplit(prev, "`n", "`r") {
+        if (line = "") {
+            continue
+        }
+        p := StrSplit(line, "`t", , 2)
+        if (p.Length = 2) {
+            Previews[p[1]] := p[2]
+        }
+    }
 }
 
 ApplyView(lv, keep := "") {
@@ -176,7 +215,15 @@ ApplyView(lv, keep := "") {
 
 CostCmp(a, b) {
     global SortDir, Rows
-    return SortDir * Sign(Rows[a].cost - Rows[b].cost)
+    diff := Rows[a].cost - Rows[b].cost
+    if (diff > 0) {
+        s := 1
+    } else if (diff < 0) {
+        s := -1
+    } else {
+        s := 0
+    }
+    return SortDir * s
 }
 
 TitleCmp(a, b) {
@@ -270,8 +317,8 @@ ToggleBar() {
         SidebarVisible := false
     } else {
         if (!IsOpenCodeActive()) {
-            WinActivate("ahk_exe OpenCode.exe")
-            WinWaitActive("ahk_exe OpenCode.exe", , 3)
+            WinActivate(OcWin())
+            WinWaitActive(OcWin(), , 3)
         }
         RefreshSessions(LV, false)
         GlueBar()
@@ -286,12 +333,12 @@ GlueBar(*) {
         return
     }
     try {
-        if (!WinExist("ahk_exe OpenCode.exe")) {
+        if (!WinExist(OcWin())) {
             Bar.Hide()
             SidebarVisible := false
             return
         }
-        WinGetPos(&wx, &wy, &ww, &wh, "ahk_exe OpenCode.exe")
+        WinGetPos(&wx, &wy, &ww, &wh, OcWin())
         h := wh - STRIP_HEIGHT - 60
         bx := (Edge = "left") ? wx + 8 : wx + ww - SIDEBAR_W - 8
         Bar.Move(bx, wy + STRIP_HEIGHT + 8, SIDEBAR_W, h)
@@ -325,8 +372,8 @@ JumpToSelected() {
         return
     }
     title := Rows[i].title
-    WinActivate("ahk_exe OpenCode.exe")
-    WinWaitActive("ahk_exe OpenCode.exe", , 3)
+    WinActivate(OcWin())
+    WinWaitActive(OcWin(), , 3)
     Sleep(150)
     old := A_Clipboard
     A_Clipboard := title
