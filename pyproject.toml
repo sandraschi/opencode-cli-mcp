@@ -1,6 +1,6 @@
 [project]
 name = "opencode-cli-mcp"
-version = "0.2.11"
+version = "0.2.12"
 description = "MCP server wrapping opencode CLI (opencode serve) for AI agent orchestration"
 authors = [{ name = "Sandra Schipal" }]
 requires-python = ">=3.12"
@@ -54,6 +54,7 @@ ignore = ["E501"]
 "mcpb/*.py" = ["T20"]
 # sidebar_client.py is a TSV CLI: stdout is its interface, not logging.
 "sidebar/*.py" = ["T20"]
+"web_sota/generate_icons.py" = ["T20"]
 
 [tool.ruff.format]
 quote-style = "double"
