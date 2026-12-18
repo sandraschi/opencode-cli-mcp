@@ -142,26 +142,26 @@ Web Dashboard (optional): http://localhost:10950
 
 ## OpenCode Custom Tools
 
-6 TypeScript tools in `.opencode/tools/` that extend opencode with MCP fleet awareness, session management, and system diagnostics. Each tool calls the FastAPI backend (port 10951).
+One OpenCode 2.4.5 plugin, `.opencode/plugins/opencode-cli-mcp-tools.ts`, registers the tools below. Each one calls the FastAPI backend (port 10951).
 
-| Tool File | Tool Names | Category | Purpose |
-|-----------|------------|----------|---------|
-| `fleet.ts` | `fleet_status`, `fleet_launch` | Fleet | Check fleet server status, launch apps |
-| `sessions.ts` | `sessions_list`, `sessions_diff`, `sessions_files` | Sessions | List, diff, inspect opencode sessions |
-| `runs.ts` | `runs_list`, `runs_status` | Runs | List and inspect background agent runs |
-| `system.ts` | `system` | System | CPU, memory, GPU, platform diagnostics |
-| `providers.ts` | `providers` | System | LLM provider list and server health |
-| `tools.ts` | `tools` | Meta | List all MCP tools the server exposes |
+| Tool | Category | Purpose |
+|------|----------|---------|
+| `fleet_status`, `fleet_launch` | Fleet | Check fleet server status, launch apps |
+| `sessions_list`, `sessions_diff`, `sessions_files` | Sessions | List, diff, inspect opencode sessions |
+| `runs_list`, `runs_status` | Runs | List and inspect background agent runs |
+| `system` | System | CPU, memory, GPU, platform diagnostics |
+| `providers` | System | LLM provider list and server health |
+| `tools` | Meta | List all MCP tools the server exposes |
 
 ### Installation
 
-Copy the tool files into your opencode project:
+Copy the plugin into the opencode project:
 
-```
-cp -r .opencode/tools/* your-project/.opencode/tools/
+```powershell
+Copy-Item .opencode\plugins\opencode-cli-mcp-tools.ts your-project\.opencode\plugins\
 ```
 
-Restart opencode - tools are auto-loaded on start. See the webapp [OC Tools page](http://localhost:10950/oc-tools) for source code and full documentation.
+Restart opencode. The plugin registers its tools on start. See the webapp [OC Tools page](http://localhost:10950/oc-tools) for the source.
 
 ---
 

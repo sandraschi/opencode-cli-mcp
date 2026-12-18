@@ -148,7 +148,7 @@ Sessions preserve conversation history and tool output but re-initialize against
 
 ## OpenCode Custom Tools
 
-The `.opencode/tools/` directory contains 6 TypeScript tools that extend opencode itself. When copied into an opencode project, opencode's LLM gains direct access to MCP fleet management, session inspection, and system diagnostics.
+`.opencode/plugins/opencode-cli-mcp-tools.ts` is one OpenCode 2.4.5 plugin. Copied into an opencode project's `.opencode/plugins/` directory, it gives the LLM direct access to MCP fleet management, session inspection, and system diagnostics.
 
 ### Available Tools
 
@@ -167,15 +167,15 @@ The `.opencode/tools/` directory contains 6 TypeScript tools that extend opencod
 
 ### Installation
 
-```bash
-cp .opencode/tools/* your-project/.opencode/tools/
+```powershell
+Copy-Item .opencode\plugins\opencode-cli-mcp-tools.ts your-project\.opencode\plugins\
 ```
 
-Restart opencode - tools are auto-loaded from `.opencode/tools/` on startup. The LLM will call them by name when the task matches the tool's purpose.
+Restart opencode. The plugin registers its tools on startup, and the LLM calls them by name when the task matches.
 
 ### How They Work
 
-Each `.ts` file defines tools using `@opencode-ai/plugin`'s `tool()` helper. On invocation, they call `http://127.0.0.1:10951/api/*` endpoints on the FastAPI backend, which either proxies to opencode serve or queries the local job store. The backend must be running (`.\start.ps1` or `uv run python -m api.main`).
+The plugin uses `@opencode/plugin` (`Plugin.define` and `ctx.tool.transform`). On invocation, the tools call `http://127.0.0.1:10951/api/*` on the FastAPI backend, which either proxies to opencode serve or queries the local job store. The backend must be running (`.\start.ps1` or `uv run python -m api.main`).
 
 ### Viewing Tool Source
 
@@ -183,5 +183,5 @@ Browse all tools with source code at `http://localhost:10950/oc-tools` in the we
 
 ```bash
 curl http://127.0.0.1:10951/api/opencode-tools       # list all
-curl http://127.0.0.1:10951/api/opencode-tools/fleet  # single tool source
+curl http://127.0.0.1:10951/api/opencode-tools/fleet_status  # single tool source
 ```

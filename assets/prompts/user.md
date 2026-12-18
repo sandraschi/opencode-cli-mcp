@@ -422,8 +422,8 @@ hero section links to onboarding and the installation guide.
   badges, stdout/stderr, and exit codes.
 - **Tools** - the MCP tool registry, portmanteaus and legacy aliases,
   with descriptions and input schemas.
-- **OC Tools** - the six custom opencode tools this repo ships in
-  `.opencode/tools/`, with install instructions and full source.
+- **OC Tools** - the custom opencode tools this repo ships in
+  `.opencode/plugins/opencode-cli-mcp-tools.ts`, with install instructions and full source.
 - **Apps Hub** - dynamic fleet discovery: live MCP webapps on this
   machine, registered vs experimental/untrusted.
 - **MCPB Install** - graphical interface to `opencode_mcpb_install`
@@ -458,13 +458,15 @@ selections also persist in localStorage for the chat header.
 
 ## 9. Custom opencode tools
 
-The repo ships six TypeScript custom tools in `.opencode/tools/` that
-give opencode's own LLM direct access to the fleet management API:
-`fleet`, `sessions`, `runs`, `system`, `providers`, and `tools`. Copy
-them into any opencode project:
+The repo ships one OpenCode 2.4.5 plugin,
+`.opencode/plugins/opencode-cli-mcp-tools.ts`, that gives opencode's own
+LLM direct access to the fleet management API: `fleet_status`,
+`fleet_launch`, `sessions_list`, `sessions_diff`, `sessions_files`,
+`runs_list`, `runs_status`, `system`, `providers`, and `tools`. Copy it
+into any opencode project:
 
 ```powershell
-cp -r .opencode/tools/* <your-project>/.opencode/tools/
+Copy-Item .opencode\plugins\opencode-cli-mcp-tools.ts <your-project>\.opencode\plugins\
 ```
 
 Restart opencode; the LLM can now call these tools to scan the fleet,
@@ -676,7 +678,7 @@ opencode-cli-mcp slots into the wider MCP fleet:
   starting related work to recall prior decisions, file layouts, and
   constraint notes recorded in old sessions.
 
-The custom opencode tools (`.opencode/tools/`) extend opencode's own
+The custom opencode tools (`.opencode/plugins/opencode-cli-mcp-tools.ts`) extend opencode's own
 agent with the same fleet awareness, so opencode can check fleet
 health itself without an MCP round-trip.
 

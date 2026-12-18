@@ -129,10 +129,19 @@ Copy `.opencode/plugins/opencode-cli-mcp-tools.ts` into an opencode project's `.
 
 ## Stack
 
+This server:
+
 - **Backend**: Python 3.12+, FastMCP 3.4.4, FastAPI, uvicorn, httpx, pydantic v2, prefab-ui, psutil, SQLite (job store)
 - **Frontend**: React 18, Vite 5, TypeScript, TailwindCSS 3.4, Zustand, Framer Motion, Lucide, React Router, @tauri-apps/api
 - **Native**: Tauri 2 (NSIS installer, embedded PyInstaller backend)
 - **Quality**: ruff, biome, pytest (+coverage), Playwright e2e, pre-commit, just
+
+Wrapped OpenCode, 2.6 and newer (desktop 2.6.0 shipped 2026-12-17):
+
+- **CLI and serve**: `opencode` and `opencode serve` are still the HTTP API this server calls (`/api/*`, Basic auth). This server's serve stays on :4097.
+- **Desktop**: 2.6 replaced the Electron and SolidJS app with a native Rust app on [Rune](https://github.com/anomalyco/rune). On Windows the process is `opencode-desktop.exe` (window class `RuneWindow`). A packaged build is a thin exe that loads `opencode-desktop.dll` beside it, installed per user under `%LOCALAPPDATA%\Programs\OpenCode Rune\`. Rendering is native GPU (DirectX 12, Metal, Vulkan) or CPU, and no Chromium process starts at launch. OpenCode's published figures for that UI process: as low as 40 MB of RAM on CPU rendering and 90 MB on GPU rendering in Windows Task Manager, with the separate `opencode` server process not included, and installers up to 40% smaller. The desktop app still owns the password-locked serve on :4096.
+- **Web UI**: the same Rune app is embedded in `opencode serve` as WebAssembly.
+- **Plugins**: `server` and `tui` plugins keep their entrypoints. GUI plugins moved onto Psychoscript (`@opencode/plugin/gui-experimental/*`). This repo's plugin is a server plugin, `.opencode/plugins/opencode-cli-mcp-tools.ts`.
 
 ## Ports
 

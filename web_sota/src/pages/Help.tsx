@@ -42,6 +42,11 @@ const PORTS: { port: string; owner: string; notes: string }[] = [
   { port: "10950", owner: "Vite frontend", notes: "Dashboard dev server; /api/* proxied to :10951" },
   { port: "10951", owner: "Unified backend", notes: "REST /api/* + MCP /mcp (api.main:app)" },
   { port: "4097", owner: "opencode serve", notes: "Backend-owned headless serve, autostarted" },
+  {
+    port: "4096",
+    owner: "OpenCode desktop",
+    notes: "Password-locked serve owned by the Rust/Rune desktop app (opencode-desktop.exe). Not this stack.",
+  },
 ];
 
 const ENVS: { name: string; effect: string }[] = [
@@ -117,7 +122,7 @@ const FIXES: { symptom: string; cause: string; fix: string }[] = [
   {
     symptom: "Serve returns 401",
     cause:
-      "opencode 2.x serve always requires a password and picks a random one unless OPENCODE_SERVER_PASSWORD is set, so a serve started by hand or by the desktop app (:4096) is not ours.",
+      "opencode 2.x serve always requires a password and picks a random one unless OPENCODE_SERVER_PASSWORD is set, so a serve started by hand or by the Rune desktop app (opencode-desktop.exe, :4096) is not ours.",
     fix: "Stop the foreign serve on :4097 so the backend starts its own, or set OPENCODE_CLI_MCP_SERVE_PASSWORD to its password. For the desktop's :4096 serve, point OPENCODE_SERVE_URL at it and set OPENCODE_SERVER_PASSWORD.",
   },
   {
@@ -131,7 +136,7 @@ const PRAISE_ROWS: { tool: string; license: string; surface: string; models: str
   {
     tool: "opencode",
     license: "MIT, 100% open",
-    surface: "Terminal TUI, desktop app, IDE",
+    surface: "Terminal TUI, Rust/Rune desktop, IDE",
     models: "75+ providers, BYOK, local, free Zen",
     note: "No lock-in: point it at anything, audit everything.",
   },
@@ -410,8 +415,8 @@ export function Help() {
           <p className="text-zinc-300 mb-4">
             The wrapped thing is <span className="text-zinc-100 font-medium">opencode</span>
             (opencode.ai) - an AI coding-agent CLI. This server does not reimplement it: every live session, agent run,
-            and provider call goes through opencode's own HTTP API (`opencode serve`). Requires opencode 2.x (tested
-            with 2.2.5; 1.x is no longer supported).
+            and provider call goes through opencode's own HTTP API (`opencode serve`). Requires opencode 2.x. Desktop
+            2.6.0 (17 Dec 2026) is the Rust/Rune app; 1.x is no longer supported.
           </p>
           <div className="bg-surface-light border border-surface-border rounded-xl overflow-hidden mb-4">
             <div className="px-4 py-2.5 border-b border-zinc-800/60 text-sm">
@@ -426,9 +431,28 @@ export function Help() {
             <div className="px-4 py-2.5 border-b border-zinc-800/60 text-sm">
               <span className="text-zinc-500 block text-xs uppercase tracking-wider mb-0.5">Headless vs GUI</span>
               <span className="text-zinc-200">
-                The backend uses its own serve, which in 2.x also hosts the opencode web UI at the same URL. The
-                opencode desktop app runs its own password-locked serve on :4096, and the terminal UI (`opencode` TUI)
-                is interactive - both are separate from this stack.
+                The backend uses its own serve, which in 2.x also hosts the opencode web UI at the same URL. From 2.6
+                that UI is the Rune app compiled to WebAssembly, not the old SolidJS client. The desktop app is a
+                separate native process, `opencode-desktop.exe` (window class RuneWindow), and it keeps its own
+                password-locked serve on :4096. The terminal UI (`opencode` TUI) is interactive. Both are outside this
+                stack.
+              </span>
+            </div>
+            <div className="px-4 py-2.5 border-b border-zinc-800/60 text-sm">
+              <span className="text-zinc-500 block text-xs uppercase tracking-wider mb-0.5">Desktop since 2.6</span>
+              <span className="text-zinc-200">
+                OpenCode 2.6.0 (17 Dec 2026) rewrote the desktop app in Rust on Rune. Windows installs a thin{" "}
+                <code className="font-mono text-xs bg-zinc-800 px-1.5 py-0.5 rounded">opencode-desktop.exe</code> that
+                loads <code className="font-mono text-xs bg-zinc-800 px-1.5 py-0.5 rounded">opencode-desktop.dll</code>{" "}
+                from{" "}
+                <code className="font-mono text-xs bg-zinc-800 px-1.5 py-0.5 rounded">
+                  %LOCALAPPDATA%\Programs\OpenCode Rune\
+                </code>
+                . The window class is RuneWindow. Rendering is native GPU (DirectX 12, Metal, Vulkan) or CPU, and
+                Chromium is not started at launch. OpenCode's published UI-process figures are 40 MB RAM on CPU
+                rendering and 90 MB on GPU rendering in Windows Task Manager, with the separate opencode server process
+                left out. GUI plugins moved onto Psychoscript; server and TUI plugins, including this repo's plugin,
+                keep their existing entrypoints.
               </span>
             </div>
             <div className="px-4 py-2.5 border-b border-zinc-800/60 text-sm">
@@ -469,8 +493,9 @@ export function Help() {
               Built by the SST (Serverless Stack) team, launched publicly in 2025 as a terminal-native coding agent: a
               fast TUI that reads your repo, edits files, runs commands, and talks to any model provider. The team has
               since rebranded to Anomaly, shipped a ground-up 2.0 rewrite in 2026, and expanded from the terminal to a
-              desktop app and IDE surfaces - while keeping the whole thing MIT-licensed. Repository:
-              github.com/sst/opencode (now under the anomalyco org), site at opencode.ai.
+              desktop app and IDE surfaces. OpenCode 2.6.0 (17 Dec 2026) threw out the Electron shell: the desktop app
+              is now Rust on Rune, with native GPU or CPU rendering and no Chromium process at launch. The license is
+              still MIT. Repository: github.com/sst/opencode (now under the anomalyco org), site at opencode.ai.
             </p>
           </div>
           <h2 className="text-sm font-semibold text-zinc-400 uppercase tracking-wider mb-3">By the numbers</h2>
