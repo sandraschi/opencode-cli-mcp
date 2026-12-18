@@ -108,6 +108,10 @@ build-web:
 build-native:
 	$env:Path = "$env:USERPROFILE\.cargo\bin;$env:Path"; Set-Location '{{justfile_directory()}}\native'; powershell.exe -NoProfile -File '{{justfile_directory()}}\native\build.ps1'
 
+# Full release artifacts in dist/: NSIS + versioned setup name + .mcpb (after native)
+build-release: build-native mcpb-pack
+	Write-Host "=== BUILD RELEASE DONE === dist/*-{{VER}}.* ready" -ForegroundColor Green
+
 # CUA-NSIS comes from scripts/just/fleet.just (same script). The local copy
 # redefined that recipe and stopped every `just` command from parsing.
 

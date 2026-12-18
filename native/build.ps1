@@ -102,5 +102,20 @@ if (Test-Path $nsisDir) { Copy-Item "$nsisDir\*-setup.exe" "$distDir\" -Force }
 $strayExe = "$PSScriptRoot\target\release\opencode-cli-mcp-backend.exe"
 if (Test-Path $strayExe) { Remove-Item $strayExe -Force; Write-Host "  Cleaned stray: $strayExe" -ForegroundColor DarkGray }
 
+$ver = "0.0.0"
+$pyproject = Join-Path $Root "pyproject.toml"
+if (Test-Path $pyproject) {
+    $m = [regex]::Match([System.IO.File]::ReadAllText($pyproject), 'version\s*=\s*"([^"]+)"')
+    if ($m.Success) { $ver = $m.Groups[1].Value }
+}
+$latestNsis = Get-ChildItem -Path $distDir -Filter "*-setup.exe" -ErrorAction SilentlyContinue |
+    Sort-Object LastWriteTime -Descending |
+    Select-Object -First 1
+if ($latestNsis -and $ver -ne "0.0.0") {
+    $friendly = Join-Path $distDir "${RepoName}-${ver}-setup.exe"
+    Copy-Item $latestNsis.FullName $friendly -Force
+    Write-Host "  Release installer: $friendly" -ForegroundColor Green
+}
+
 Write-Host "=== Build complete ===" -ForegroundColor Green
 Write-Host "Ship: $nsisDir\*.exe"
