@@ -16,8 +16,8 @@ with a docked list. Lives in `sidebar/` and ships **outside** the `.mcpb`
 Double-click `sidebar/opencode-sidebar.ahk` (needs AHK v2). Autostart: drop a shortcut
 in `shell:startup` targeting the AHK exe plus this script.
 
-Toggle the panel with `Ctrl+Alt+O` while the opencode desktop window (`OpenCode.exe`)
-is active.
+Toggle the panel with `Ctrl+Alt+O` while the opencode desktop window
+(`opencode-desktop.exe`, or older `OpenCode.exe`) is active.
 
 ## What it does
 
