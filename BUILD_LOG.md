@@ -5,6 +5,30 @@ Kept in-repo (not in mcd) because the useful detail is repo-specific.
 
 ---
 
+## 0.2.12 - 2026-12-18
+
+**Purpose:** Ship OpenCode 2.x compatibility (client, depot 2.x tables/API writes, v2.4.5
+plugin tools), sessions transcript fix, desktop sidebar for `opencode-desktop.exe`, and
+localhost-only HTTP defaults. 0.2.11 remains on the 1.x serve API and frozen 1.x depot
+tables.
+
+**Gates:** `just certify` PASSED (223 pytest, ruff, pyright, tsc, biome).
+`mcpb/pack.ps1` repacked after removing stale `.bak` under `mcpb/` (pollution gate);
+launch check keeps stdin open for stdio MCP.
+
+**Artifacts:**
+- `dist/opencode-cli-mcp-0.2.12.mcpb` 116.6 KB (shasum `842439161a2073815c7ef3eb9c3202dbd3010e4f`)
+- `dist/opencode-cli-mcp-0.2.12-setup.exe` 116.9 MB (copy of Tauri NSIS output)
+- `native/target/release/bundle/nsis/Opencode Cli MCP_0.2.12_x64-setup.exe` (same bytes)
+- `dist/opencode-cli-mcp-backend.exe` 114.5 MB (PyInstaller onefile; embedded in installer)
+
+**CUA-NSIS:** see entry below after smoke run (optional gate; 0.2.11 was 12/12).
+
+**Commits on main (release):** `7eb0583` version bump, `37819fd` OpenCode 2.x tools/plugin/tests/mcpb,
+`0742961` docs stack 2.6; prior session fixes `c92aa69`, `6c0167e`.
+
+---
+
 ## 0.2.11 - 2026-10-21
 
 **Purpose:** close the one vacuous gate check. 0.2.10's CUA run reported

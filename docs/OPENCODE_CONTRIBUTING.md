@@ -72,8 +72,8 @@ Replace `<platform>` with your platform (e.g., `darwin-arm64`, `linux-x64`).
 - Core pieces:
   - `packages/opencode`: OpenCode core business logic & server.
   - `packages/opencode/src/cli/cmd/tui/`: The TUI code, written in SolidJS with [opentui](https://github.com/sst/opentui)
-  - `packages/app`: The shared web UI components, written in SolidJS
-  - `packages/desktop`: The native desktop app, built with Electron (wraps `packages/app`)
+  - `packages/app`: The pre-2.6 SolidJS web UI. From OpenCode 2.6 the serve-hosted web UI is the Rune app compiled to WebAssembly.
+  - `packages/desktop`: OpenCode (Rune). Since 2.6.0 (17 Dec 2026) this is a native Rust app, not Electron. See `packages/desktop/AGENTS.md` upstream. On Windows a packaged build is a thin `opencode-desktop.exe` that loads `opencode-desktop.dll`.
   - `packages/plugin`: Source for `@opencode-ai/plugin`
 
 ### Understanding bun dev vs opencode
@@ -123,20 +123,9 @@ This starts a local dev server at http://localhost:5173 (or similar port shown i
 
 ### Running the Desktop App
 
-The desktop app is an Electron application that wraps the web UI.
+Since OpenCode 2.6.0 the desktop app is Rust on Rune (`packages/desktop`), not Electron. Cargo commands run with `packages/desktop` as the working directory. `cargo run` builds the one-file `apps/desktop` binary. A packaged Windows build is the thin `opencode-desktop.exe` plus `opencode-desktop.dll` from `apps/desktop-thin` and `apps/desktop-library` (`apps/installer/scripts/package.ps1`). Rune itself is the `anomalyco/rune` git dependency pinned in `packages/desktop/Cargo.toml`.
 
-To run the desktop app in development:
-
-```bash
-bun run --cwd packages/desktop dev
-```
-
-To create a production build and package the app:
-
-```bash
-bun run --cwd packages/desktop build
-bun run --cwd packages/desktop package
-```
+The `bun run --cwd packages/desktop` scripts were the Electron workflow and are not the 2.6 desktop.
 
 > [!NOTE]
 > If you make changes to the API or SDK (e.g. `packages/opencode/src/server/server.ts`), run `./script/generate.ts` to regenerate the SDK and related files.
