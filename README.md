@@ -12,7 +12,7 @@
 > 📖 **[Onboarding](docs/ONBOARDING.md)** - 5-minute first-run guide
 > 📖 **[Full reference](llms-full.txt)** - tools, endpoints, env vars, architecture
 
-MCP server wrapping [opencode](https://opencode.ai) CLI's HTTP API (`opencode serve`) into 22 FastMCP tools (7 primary portmanteaus + 15 legacy aliases). Also includes a FastAPI REST bridge (unified with the MCP endpoint on one port), a Vite/React fleet-standard dashboard, and [OpenCode custom tools](.opencode/tools/) that extend opencode itself.
+MCP server wrapping [opencode](https://opencode.ai) CLI's HTTP API (`opencode serve`) into 22 FastMCP tools (7 primary portmanteaus + 15 legacy aliases). Also includes a FastAPI REST bridge (unified with the MCP endpoint on one port), a Vite/React fleet-standard dashboard, and [OpenCode custom tools](.opencode/plugins/opencode-cli-mcp-tools.ts) that extend opencode itself.
 
 **Pattern: Plan with Claude, implement with opencode.** Claude (expensive, high-judgment) orchestrates and supervises; opencode handles implementation grunt work on cheaper models (DeepSeek V4 Flash/Pro).
 
@@ -33,7 +33,7 @@ MCP server wrapping [opencode](https://opencode.ai) CLI's HTTP API (`opencode se
 
 ## Install
 
-**Download:** [opencode-cli-mcp-0.2.11-setup.exe](https://github.com/sandraschi/opencode-cli-mcp/releases/latest/download/opencode-cli-mcp-0.2.11-setup.exe) - installs the desktop app and its embedded backend in one step (Windows, current user, no admin).
+**Download:** [opencode-cli-mcp-0.2.12-setup.exe](https://github.com/sandraschi/opencode-cli-mcp/releases/latest/download/opencode-cli-mcp-0.2.12-setup.exe) - installs the desktop app and its embedded backend in one step (Windows, current user, no admin).
 
 > The installer is unsigned, so SmartScreen will warn. Click **More info → Run anyway**.
 
@@ -41,8 +41,8 @@ All releases, older versions, and the `.mcpb` bundle: [Releases](https://github.
 
 | You want | Use |
 |----------|-----|
-| Desktop app + backend | `opencode-cli-mcp-0.2.11-setup.exe` above |
-| MCP server inside Claude Desktop only | `opencode-cli-mcp-0.2.11.mcpb` from [Releases](https://github.com/sandraschi/opencode-cli-mcp/releases) |
+| Desktop app + backend | `opencode-cli-mcp-0.2.12-setup.exe` above |
+| MCP server inside Claude Desktop only | `opencode-cli-mcp-0.2.12.mcpb` from [Releases](https://github.com/sandraschi/opencode-cli-mcp/releases) |
 | Manual setup, prerequisites, troubleshooting | [INSTALL.md](INSTALL.md) |
 | Development setup and build recipes | [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) |
 
@@ -114,7 +114,7 @@ Start an agent, read its messages mid-task, send corrections, review final diff.
 
 ## OpenCode Custom Tools
 
-Copy `.opencode/tools/*.ts` into your opencode project to give opencode's LLM direct access to MCP fleet management, session inspection, and system diagnostics. 6 tools covering fleet, sessions, runs, system, providers, and tool discovery. See the [OC Tools page](http://localhost:10950/oc-tools) in the webapp for full documentation and source.
+Copy `.opencode/plugins/opencode-cli-mcp-tools.ts` into an opencode project's `.opencode/plugins/` directory. That OpenCode 2.4.5 plugin registers the fleet, session, run, system, provider, and tool-discovery tools. See the [OC Tools page](http://localhost:10950/oc-tools) in the webapp for the source.
 
 ## Documentation
 

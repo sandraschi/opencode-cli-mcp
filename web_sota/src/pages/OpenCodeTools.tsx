@@ -17,10 +17,10 @@ import { api } from "../services/api";
 import type { OpenCodeToolDef } from "../services/api";
 
 const INSTALL_STEPS = [
-  "Copy the tool files from this project's <code>.opencode/tools/</code> directory",
-  "Paste them into your opencode project's <code>.opencode/tools/</code> directory",
-  "Restart opencode - tools are auto-loaded on start",
-  'Use the tool by name (e.g. "fleet_status", "system") in your opencode session',
+  "Copy <code>.opencode/plugins/opencode-cli-mcp-tools.ts</code> from this project",
+  "Paste it into the opencode project's <code>.opencode/plugins/</code> directory",
+  "Restart opencode - the plugin registers its tools on start",
+  'Use a tool by name (e.g. "fleet_status", "system") in the opencode session',
 ];
 
 export function OpenCodeTools() {
@@ -74,7 +74,7 @@ export function OpenCodeTools() {
           OpenCode Custom Tools
         </h1>
         <p className="text-sm text-zinc-500 mt-1">
-          6 custom tools that extend opencode with MCP fleet awareness, session management, and system diagnostics.
+          Custom tools that extend opencode with fleet status, session lookup, and system diagnostics.
         </p>
       </div>
 
@@ -89,10 +89,11 @@ export function OpenCodeTools() {
           Installation
         </h2>
         <p className="text-sm text-zinc-300 mb-3">
-          OpenCode loads custom tools from{" "}
-          <code className="bg-zinc-800 text-accent px-1.5 py-0.5 rounded text-xs font-mono">.opencode/tools/</code> at
-          startup. Each <code className="bg-zinc-800 text-accent px-1.5 py-0.5 rounded text-xs font-mono">.ts</code>{" "}
-          file becomes a tool the LLM can invoke.
+          OpenCode 2.4.5 loads one plugin from{" "}
+          <code className="bg-zinc-800 text-accent px-1.5 py-0.5 rounded text-xs font-mono">
+            .opencode/plugins/opencode-cli-mcp-tools.ts
+          </code>
+          . That file registers every tool.
         </p>
         <ol className="space-y-2">
           {INSTALL_STEPS.map((step) => (
@@ -109,7 +110,7 @@ export function OpenCodeTools() {
             Quick copy - run in your opencode project root:
           </div>
           <code className="text-xs text-zinc-300 font-mono">
-            cp -r path/to/opencode-cli-mcp/.opencode/tools/* .opencode/tools/
+            Copy-Item path\to\opencode-cli-mcp\.opencode\plugins\opencode-cli-mcp-tools.ts .opencode\plugins\
           </code>
         </div>
         <a
@@ -168,7 +169,7 @@ export function OpenCodeTools() {
                             <div className="flex items-center gap-2">
                               <span className="font-mono text-sm font-semibold">{tool.name}</span>
                               <span className="text-[10px] px-1.5 py-0.5 rounded bg-accent/10 text-accent font-mono">
-                                .opencode/tools/{tool.name}.ts
+                                .opencode/plugins/opencode-cli-mcp-tools.ts
                               </span>
                             </div>
                             <p className="text-xs text-zinc-500 truncate mt-0.5">{tool.description}</p>

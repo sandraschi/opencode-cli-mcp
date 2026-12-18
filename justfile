@@ -4,7 +4,7 @@ import 'scripts/just/fleet.just'
 
 NAME := "opencode-cli-mcp"
 DESC := "MCP server wrapping opencode CLI"
-VER := "0.2.11"
+VER := "0.2.12"
 
 # Dedicated opencode serve port for this server (NOT 4096 - the official
 # OpenCode desktop app owns 4096 with a per-session password). Exported so
@@ -108,13 +108,8 @@ build-web:
 build-native:
 	$env:Path = "$env:USERPROFILE\.cargo\bin;$env:Path"; Set-Location '{{justfile_directory()}}\native'; powershell.exe -NoProfile -File '{{justfile_directory()}}\native\build.ps1'
 
-# CUA-NSIS smoke test: install -> launch -> nav walk -> uninstall.
-# Interactive Windows session only (drives a real desktop); writes
-# cua-reports/cua-result.json, which the release gate requires.
-# Needs pywinauto in the venv: uv pip install pywinauto
-cua-nsis-test:
-	powershell.exe -NoProfile -File '{{justfile_directory()}}\scripts\just\cua-nsis-test.ps1'
-
+# CUA-NSIS comes from scripts/just/fleet.just (same script). The local copy
+# redefined that recipe and stopped every `just` command from parsing.
 
 # Bootstrap: install dev deps + pre-commit hook + webapp deps
 bootstrap:

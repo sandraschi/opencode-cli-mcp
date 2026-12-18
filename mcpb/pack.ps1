@@ -235,20 +235,37 @@ $VenvPython = Join-Path $RepoRoot '.venv\Scripts\python.exe'
 if (-not (Test-Path $VenvPython)) { throw "No venv python at $VenvPython -- run 'uv sync' first." }
 
 $proc = $null
+$errFile = $null
 $prevMcpPort = $env:MCP_PORT
 try {
     # Use an arbitrary high port so this never collides with a real dev
     # server the same machine might already have running.
     $env:MCP_PORT = '39812'
-    $outLog = Join-Path $LaunchDir 'launch.out.log'
+    # Keep stdin open. Start-Process with no stdin handle delivers EOF, and a
+    # stdio FastMCP server then exits during the 4s wait (seen 2026-12-18).
+    # Drain stdout/stderr with .NET tasks, not PowerShell events: an
+    # ErrorDataReceived scriptblock intermittently tore down this host.
     $errLog = Join-Path $LaunchDir 'launch.err.log'
-    $proc = Start-Process -FilePath $VenvPython `
-        -ArgumentList @($launchEntry) `
-        -WorkingDirectory $LaunchDir -PassThru -WindowStyle Hidden `
-        -RedirectStandardOutput $outLog -RedirectStandardError $errLog
+    $errFile = [System.IO.File]::Create($errLog)
+    $psi = New-Object System.Diagnostics.ProcessStartInfo
+    $psi.FileName = $VenvPython
+    $psi.Arguments = '"' + $launchEntry + '"'
+    $psi.WorkingDirectory = $LaunchDir
+    $psi.UseShellExecute = $false
+    $psi.CreateNoWindow = $true
+    $psi.RedirectStandardInput = $true
+    $psi.RedirectStandardOutput = $true
+    $psi.RedirectStandardError = $true
+    $proc = New-Object System.Diagnostics.Process
+    $proc.StartInfo = $psi
+    [void]$proc.Start()
+    $null = $proc.StandardError.BaseStream.CopyToAsync($errFile)
+    $null = $proc.StandardOutput.BaseStream.CopyToAsync([System.IO.Stream]::Null)
     Start-Sleep -Seconds 4
+    $errFile.Flush()
+    $errText = ""
+    if (Test-Path $errLog) { $errText = Get-Content $errLog -Raw -ErrorAction SilentlyContinue }
     if ($proc.HasExited) {
-        $errText = Get-Content $errLog -Raw -ErrorAction SilentlyContinue
         throw "Packaged entry point exited immediately (exit code $($proc.ExitCode)) - the bundle does not run standalone.`n$errText"
     }
     # "Still alive" alone can't distinguish a genuinely serving process from
@@ -257,7 +274,6 @@ try {
     # startup failed in a background thread without killing the main
     # process. A traceback on stderr is a real signal either way; scan for
     # one even though the process technically didn't exit.
-    $errText = Get-Content $errLog -Raw -ErrorAction SilentlyContinue
     if ($errText -match 'Traceback \(most recent call last\)') {
         throw "Packaged entry point logged a traceback despite staying alive - startup likely failed in a background thread.`n$errText"
     }
@@ -265,6 +281,7 @@ try {
     Write-Host "  Note: this proves the bundle starts without crashing, not that it actually serves - a stdio-transport server idling on stdin looks identical to one working correctly." -ForegroundColor DarkGray
 } finally {
     if ($proc -and -not $proc.HasExited) { Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue }
+    if ($errFile) { $errFile.Dispose() }
     if ($null -eq $prevMcpPort) { Remove-Item Env:\MCP_PORT -ErrorAction SilentlyContinue } else { $env:MCP_PORT = $prevMcpPort }
     Remove-Item -Recurse -Force $LaunchDir -ErrorAction SilentlyContinue
 }
@@ -273,3 +290,4 @@ Step 11 'Clean up staging copy (derived, regenerable, never committed)'
 Remove-Item -Recurse -Force $StageRoot
 
 Write-Host "Done: $OutFile" -ForegroundColor Green
+exit 0

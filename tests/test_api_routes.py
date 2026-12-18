@@ -99,19 +99,19 @@ class TestOpenCodeTools:
         tools = data["data"]["tools"]
         assert len(tools) >= 4
         names = {t["name"] for t in tools}
-        assert "fleet" in names
-        assert "sessions" in names
+        assert "fleet_status" in names
+        assert "sessions_list" in names
         assert "system" in names
         for t in tools:
             assert "source" in t
             assert len(t["source"]) > 50
 
     def test_get_single_tool(self):
-        resp = client.get("/api/opencode-tools/fleet")
+        resp = client.get("/api/opencode-tools/fleet_status")
         assert resp.status_code == 200
         data = resp.json()
-        assert data["data"]["name"] == "fleet"
-        assert "import { tool }" in data["data"]["source"]
+        assert data["data"]["name"] == "fleet_status"
+        assert 'name: "fleet_status"' in data["data"]["source"]
 
     def test_get_tool_not_found(self):
         resp = client.get("/api/opencode-tools/nonexistent")

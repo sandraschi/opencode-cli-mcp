@@ -13,7 +13,7 @@ from opencode_cli_mcp.registry import (
 
 router = APIRouter(tags=["capabilities"])
 
-SELF_VERSION = "0.2.11"
+SELF_VERSION = "0.2.12"
 
 
 @router.get("/v1/request-log")

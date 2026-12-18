@@ -1,8 +1,12 @@
 # Changelog
 
-## Unreleased - 2026-12-05 (opencode 2.x serve API)
+## 0.2.12 - 2026-12-18
+
+Requires OpenCode 2.x. 0.2.11 speaks the 1.x serve API and the frozen 1.x depot tables, so a current OpenCode install cannot use that release.
 
 ### Fixed
+- Sessions page: opening a card asked the live serve and stayed on the overview tab, so the conversation never appeared. The transcript now comes from the offline depot and opens with the card.
+- Desktop sidebar: the panel attaches to `opencode-desktop.exe` (OpenCode 2.6) and still matches an older `OpenCode.exe`. The session list reads the current 6-column helper row, the helper runs with the repo virtualenv Python when it exists, and the preview pass that stalled the panel on every refresh is off.
 - "can't find opencode server" on opencode 2.x: the client spoke the v1 serve
   API, but v2 moved it under `/api/*`, wraps responses in `{"data": ...}`,
   always requires Basic auth, and answers every old path with the web UI
@@ -58,6 +62,13 @@
 ### Changed
 - `send_message` is asynchronous on v2: it returns the queued inbox entry,
   not the assistant reply; poll messages for the answer.
+- Project custom tools are one OpenCode 2.4.5 plugin
+  (`.opencode/plugins/opencode-cli-mcp-tools.ts`) instead of the v1
+  `.opencode/tools/*.ts` files.
+- Default DeepSeek model id is `deepseek-flash`. The retired
+  `deepseek-chat` / `deepseek-reasoner` ids and the `deepseek-v4-flash`
+  alias are gone from the defaults.
+- The HTTP server binds `127.0.0.1` by default, and CORS origins are scoped.
 
 ### Docs
 - README, INSTALL path, CLAUDE.md, llms(-full).txt, docs/ (CONFIGURATION,
